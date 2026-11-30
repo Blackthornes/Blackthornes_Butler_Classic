@@ -4,6 +4,17 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 0.10.0
+
+- Reset This Item clears every choice you made for an item.
+- A Butler bar hangs under the vendor, mailbox and bank windows.
+- Butler Bags shows your keyring.
+- Marks can show on the game's own bags.
+- Store in Bank puts items away on your bank alt.
+- Extra pet food goes to your bank alt.
+- A Butler Bags key opens the bag window.
+- Various bug fixes.
+
 ## 0.9.0
 
 - Always Auction puts an item on the auction list from the right-click menu.

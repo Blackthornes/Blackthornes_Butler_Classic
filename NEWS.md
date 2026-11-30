@@ -23,7 +23,20 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
-## 0.9.0
+## 0.10.0
+
+- Reset This Item clears every choice you made for an item.
+- A Butler bar hangs under the vendor, mailbox and bank windows.
+- Butler Bags shows your keyring.
+- Marks can show on the game's own bags.
+- Store in Bank puts items away on your bank alt.
+- Extra pet food goes to your bank alt.
+- A Butler Bags key opens the bag window.
+
+Fixes and changes:
+- Various bug fixes.
+
+0.9.0
 
 - Always Auction puts an item on the auction list from the right-click menu.
 - A name picker sits beside the mail To box.
