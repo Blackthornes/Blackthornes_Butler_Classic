@@ -398,7 +398,13 @@ suite.check("the menu lists the bank alt", UI.menu.characters[3]:IsShown()
 UI.menu.characters[3]:GetScript("OnClick")(UI.menu.characters[3])
 suite.check("and a pick mails it there", ns.db.alwaysMail[404] == "Zed")
 UI:ShowMenu({ itemID = 404, name = "Copper Ore" })
+do
+local heldTimers, runTimers = {}, _G.C_Timer.After
+_G.C_Timer.After = function(_, fn) heldTimers[#heldTimers + 1] = fn end
 UI.menu.decide:GetScript("OnClick")(UI.menu.decide)
+UI.menu.decide:GetScript("OnClick")(UI.menu.decide)
+_G.C_Timer.After = runTimers
+end
 ns.db.bankAlt = nil
 
 -- Never a mail to the character playing (a player found one, 2026-10-11):
