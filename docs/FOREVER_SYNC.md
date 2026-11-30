@@ -135,5 +135,15 @@ Copied over since, one at a time:
   gear the class can never wear (needs Equipment's `never`), `b23ca20` the
   mail line's reason on the tooltip.
 
+- The idea check of 2026-11-21 (copied 2026-11-30, cherry-picked;
+  Classic's own CLAUDE.md notes kept and Forever's added by hand):
+  `2b1c3cd` and `1d48700` the keyring opens with Butler Bags on,
+  `565644c` and `b9aae1f` Reset This Item, `72005a9` the Butler bar and
+  `5f953cd` Buy on it, `0ac6765` marks on the game's bags, `881bac5`,
+  `88d6e60` and `424f6bb` Butler Bags in a fight and its key binding,
+  `58a391b` Store in Bank, `2b1b78f` "You have N" and what vendors pay,
+  `69d34de` extra pet food to the bank alt (needs Pets Classic's Food to
+  Keep). Classic keeps its own separate Settings rows.
+
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
