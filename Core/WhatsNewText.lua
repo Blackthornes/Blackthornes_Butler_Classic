@@ -5,17 +5,14 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
-    { version = "0.9.0", lines = {
-        "Always Auction puts an item on the auction list from the right-click menu.",
-        "A name picker sits beside the mail To box.",
-        "Hovering a letter in your inbox shows what is inside.",
-        "Jobs warns you when mail is about to run out.",
-        "Mail Rules send items to any player you pick, and each bank alt kind can go to its own character.",
-        "Waiting items say why they wait, with a Sell Anyway button.",
-        "The Bags window can group by bag, and its Bank tab remembers your bank.",
-        "Clear Items on the jobs menu forgets an alt's saved items.",
-        "Mute All Sounds quiets every Blackthornes sound at once.",
-        "Windows remember where you drag them.",
+    { version = "0.10.0", lines = {
+        "Reset This Item clears every choice you made for an item.",
+        "A Butler bar hangs under the vendor, mailbox and bank windows.",
+        "Butler Bags shows your keyring.",
+        "Marks can show on the game's own bags.",
+        "Store in Bank puts items away on your bank alt.",
+        "Extra pet food goes to your bank alt.",
+        "A Butler Bags key opens the bag window.",
     } },
     { version = "0.8.0", lines = {
         "Keep Across Characters lets you keep a set number of an item across all your characters.",
