@@ -1343,3 +1343,5 @@ L["Shows Butler's marks on your bags: sell, mail, upgrade, quest and needed item
 L["Store in Bank:"] = "存入银行："
 L["On the bank alt, everything ticked above goes in the bank when you click Move to bank."] = "在银行小号上，点击“存入银行”时，上面勾选的物品都会存入银行。"
 L["%s, for the bank"] = "%s，存入银行"
+L["Butler Bags"] = "管家背包"
+L["Blackthornes Butler"] = "Blackthornes Butler"

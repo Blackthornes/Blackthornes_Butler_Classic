@@ -1345,3 +1345,5 @@ L["Shows Butler's marks on your bags: sell, mail, upgrade, quest and needed item
 L["Store in Bank:"] = "Ranger en banque :"
 L["On the bank alt, everything ticked above goes in the bank when you click Move to bank."] = "Sur le personnage banque, tout ce qui est coché plus haut va en banque quand tu cliques sur Mettre en banque."
 L["%s, for the bank"] = "%s, pour la banque"
+L["Butler Bags"] = "Sacs de Butler"
+L["Blackthornes Butler"] = "Blackthornes Butler"
