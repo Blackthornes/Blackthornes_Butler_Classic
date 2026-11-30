@@ -1345,3 +1345,6 @@ L["On the bank alt, everything ticked above goes in the bank when you click Move
 L["%s, for the bank"] = "%s，存入银行"
 L["Butler Bags"] = "管家背包"
 L["Blackthornes Butler"] = "Blackthornes Butler"
+L["You have %d"] = "你有 %d 个"
+L["Vendors pay %s each"] = "商人收购价：每个 %s"
+L["This stack of %d: %s"] = "这一组 %d 个：%s"

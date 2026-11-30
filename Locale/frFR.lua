@@ -1347,3 +1347,6 @@ L["On the bank alt, everything ticked above goes in the bank when you click Move
 L["%s, for the bank"] = "%s, pour la banque"
 L["Butler Bags"] = "Sacs de Butler"
 L["Blackthornes Butler"] = "Blackthornes Butler"
+L["You have %d"] = "Tu en as %d"
+L["Vendors pay %s each"] = "Les marchands paient %s l'unité"
+L["This stack of %d: %s"] = "Cette pile de %d : %s"

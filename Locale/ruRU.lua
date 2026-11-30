@@ -1302,3 +1302,6 @@ L["On the bank alt, everything ticked above goes in the bank when you click Move
 L["%s, for the bank"] = "%s, в банк"
 L["Butler Bags"] = "Сумки Butler"
 L["Blackthornes Butler"] = "Blackthornes Butler"
+L["You have %d"] = "У тебя: %d"
+L["Vendors pay %s each"] = "Торговцы платят %s за штуку"
+L["This stack of %d: %s"] = "Эта стопка (%d): %s"
