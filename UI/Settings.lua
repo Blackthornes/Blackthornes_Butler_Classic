@@ -1710,6 +1710,15 @@ function SettingsUI:BuildPages()
     end, false)
     controls.swapWhenFull:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- Butler's marks on the game's own bag squares (UI/BagMarks.lua). Off
+    -- unless ticked.
+    local marksRow = pages:Row("general", 1, L["Marks on Bags:"],
+        L["Shows Butler's marks on your bags: sell, mail, upgrade, quest and needed items."])
+    controls.bagMarks = Widgets.CreateCheckbox(marksRow, L["Show"], function(checked)
+        if ns.BagMarks then ns.BagMarks:SetOn(checked) else ns.db.bagMarks = checked end
+    end, false)
+    controls.bagMarks:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     pages:Section("general", 2, L["ADDONS"])
 
     -- Debug and the client check are typed only (/bbutler debug, probe;
@@ -1808,6 +1817,7 @@ function SettingsUI:Refresh()
     controls.freeSpace:SetChecked(ns.db.freeSpace ~= false)
     controls.trashCan:SetChecked(ns.db.trashCan ~= false)
     controls.swapWhenFull:SetChecked(ns.db.swapWhenFull == true)
+    controls.bagMarks:SetChecked(ns.db.bagMarks == true)
     controls.buyMany:SetChecked(ns.BuyMany:IsOn())
     controls.whoHas:Sync()
     controls.verdictTip:Sync()

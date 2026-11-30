@@ -75,6 +75,7 @@ UI\VerdictTip.lua
 UI\MailContents.lua
 UI\Trash.lua
 UI\PlaceBar.lua
+UI\BagMarks.lua
 UI\SwapWhenFull.lua
 
 Logic\Selling.lua
