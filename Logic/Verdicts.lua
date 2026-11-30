@@ -184,6 +184,47 @@ function Verdicts:SetChoice(itemID, choice, to)
     self:Changed(true)
 end
 
+--- True when the player made any choice of their own for this item: an
+--- Always list, a keep number here or across characters, a habit Butler
+--- learned, a held upgrade mail or Sell Anyway (Reset This Item).
+function Verdicts:HasOwnChoices(itemID)
+    if not itemID then return false end
+    if self:Choice(itemID) ~= nil then return true end
+    if ns.Learning and ns.Learning:Get(itemID) ~= nil then return true end
+    if ns.KeepHere and (ns.KeepHere:Count(itemID) or 0) > 0 then return true end
+    if ns.KeepAcross and (ns.KeepAcross:Count(itemID) or 0) > 0 then return true end
+    if type(List("noUpgradeMail")[itemID]) == "table" and next(List("noUpgradeMail")[itemID]) then return true end
+    if self.sellAnyway and self.sellAnyway[itemID] then return true end
+    return false
+end
+
+--- Reset This Item (the owner said build it, 2026-11-15): clears every
+--- choice the player made for this one item, so Butler decides again.
+--- Other items, global settings, other characters' keep numbers, list
+--- rules and Tradeskills' marks are left alone.
+function Verdicts:ResetItem(itemID)
+    if not itemID then return false end
+    List("alwaysKeep")[itemID] = nil
+    List("alwaysSell")[itemID] = nil
+    List("alwaysAuction")[itemID] = nil
+    List("alwaysBank")[itemID] = nil
+    List("alwaysDisenchant")[itemID] = nil
+    List("alwaysMail")[itemID] = nil
+    if ns.Learning then ns.Learning:Forget(itemID) end
+    if ns.KeepHere and (ns.KeepHere:Count(itemID) or 0) > 0 then pcall(ns.KeepHere.Set, ns.KeepHere, itemID, 0) end
+    if ns.KeepAcross and (ns.KeepAcross:Count(itemID) or 0) > 0 then pcall(ns.KeepAcross.Set, ns.KeepAcross, itemID, 0) end
+    List("noUpgradeMail")[itemID] = nil
+    if self.sellAnyway then self.sellAnyway[itemID] = nil end
+    self:Changed(true)
+    local settings = ns.SettingsUI
+    if settings then
+        for _, sync in ipairs({ "SyncKeepHere", "SyncKeepAcross", "SyncMailRules", "SyncHeld" }) do
+            if type(settings[sync]) == "function" then pcall(settings[sync], settings) end
+        end
+    end
+    return true
+end
+
 --------------------------------------------------------------------------------
 -- Judging
 --------------------------------------------------------------------------------
@@ -754,7 +795,7 @@ function STEPS.altUpgrades(self, c)
 end
 
 function STEPS.petFood(self, c)
-    return FromSister(c, self:KeptPetFood(Said(c)))
+    return FromSister(c, self:KeptPetFood(Said(c), c.entry, c.pastKeep))
 end
 
 function STEPS.bought(self, c)
@@ -1189,7 +1230,13 @@ end
 --- Pets: the pet eats it. Pets' hours are for all the food carried, and
 --- only a rough guess (classic's hunger rule), so they are shown, never
 --- used to sell food.
-function Verdicts:KeptPetFood(said)
+---
+--- Food to Keep (Pets' Pet page, 2026-11-20): when Pets says some of this
+--- food is past the number it keeps (`extra`) and a bank alt is picked,
+--- only `keep` of it stays (Groups keeps enough stacks, as Keep on This
+--- Character does) and the rest, judged `pastKeep`, is mailed to the bank
+--- alt. Never sold or deleted for it; with no bank alt it all stays.
+function Verdicts:KeptPetFood(said, entry, pastKeep)
     local pets = said.pets
     if not Sisters.True(pets, "eats") then return nil end
     local buff = Sisters.True(pets, "buff")
@@ -1199,7 +1246,25 @@ function Verdicts:KeptPetFood(said)
         what = buff and L.Format("Buff food for your pet (about %s h of food carried)", Verdicts.Hours(hours))
             or L.Format("Your pet eats it (about %s h of food carried)", Verdicts.Hours(hours))
     end
+    local extra, keep = Sisters.Number(pets, "extra"), Sisters.Number(pets, "keep")
+    local to = extra and extra > 0 and keep and self:PetFoodTo(entry)
+    if to then
+        if pastKeep then
+            local all = Sisters.Number(pets, "keepAll") or keep
+            return "mail", L.Format("Extra pet food. Pets keeps %d.", all), nil, { to = to, bankAlt = true }
+        end
+        return "keep", what, nil, { keepHere = keep }
+    end
     return "keep", what
+end
+
+--- Where Food to Keep mails extra pet food: the bank alt, when one is
+--- picked, the stack can be mailed and it is not the character playing.
+function Verdicts:PetFoodTo(entry)
+    if not (entry and entry.itemID) or entry.bound then return nil end
+    local name = ns.BankAlt and ns.BankAlt:Name()
+    if not name or self:IsMe(name) then return nil end
+    return name
 end
 
 -- Rings and trinkets: a character wears two.
@@ -1987,6 +2052,8 @@ function Verdicts:Redraw()
     if ns.Selling then ns.Selling:Update() end
     if ns.Trash then ns.Trash:Changed() end
     if ns.BagWindow then ns.BagWindow:Changed() end
+    if ns.PlaceBar then ns.PlaceBar:Changed() end
+    if ns.BagMarks then ns.BagMarks:Changed() end
 end
 
 --------------------------------------------------------------------------------

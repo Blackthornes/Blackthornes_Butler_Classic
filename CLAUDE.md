@@ -367,6 +367,24 @@ higher and the scan is fresh (2026-11-11); a slow seller is weighed at
 less only to choose between the auction house and a vendor. Tested in
 `tools/test_auctionprice.lua`.
 
+## Reset This Item
+
+Trent asked (2026-11-15): one right-click line clears every choice the
+player made for an item. The item menu's old "Let Butler Decide" row is
+now **Reset This Item** (`menu.decide`), shown on every item (the
+owner, 2026-11-15); with nothing to reset
+(`Verdicts:HasOwnChoices(itemID)` false) it is dim and a click does
+nothing (`menu.decide.empty`). The first click
+arms it to a red "Confirm" for `UI.CLEAR_ARMED` seconds (`UI.ArmClear`,
+which reads `idleText`), the second calls `Verdicts:ResetItem(itemID)`
+and chat says "Butler will decide for NAME again." It clears, for that
+item only: the Always keep, sell, auction, bank, disenchant and mail
+lists, what Butler learned, this character's Keep on This Character,
+Keep Across Characters, `noUpgradeMail[itemID]` and Sell Anyway. Global
+settings, other items, other characters' keep numbers, list rules,
+`noUpgradesFor`, `upgradeMailed` and Tradeskills' Bought to disenchant
+mark stay. No new saved key. Tested in `tools/test_resetitem.lua`.
+
 ## Craft When It Pays More
 
 A player asked, the owner said build it (2026-10-19, from a mockup, words
@@ -518,6 +536,21 @@ kind points to (`BankAlt:Stays`) the bank alt rule passes the item by,
 so the usual rules decide it there. The shopping list and Auction Items
 still go to the bank alt. `/bbutler bankalt` lists the kinds with their
 own character. Tested in `tools/test_bankalt.lua`.
+
+Store in Bank (a player asked, the owner said build it, 2026-11-17,
+from Forever): with "Store in Bank:" ticked on the Bank Alt page
+(`bankAltStore`, account wide, off unless ticked, never rename it), on
+the bank alt each ticked kind gets Bank instead of staying put, so Move
+to bank puts it away (`BankAlt:StoreHere`); on a kind's own character
+that kind does the same. The same When applies, and greys, soulbound
+items and the player's own lists still win. The shopping list and
+Auction Items are not stored. Tested in `tools/test_bankalt.lua`.
+
+Extra pet food (2026-11-20, from Forever, with Pets' Food to Keep): when
+Pets' `Advise` says it keeps some of this food (`keep`, `extra`,
+`keepAll`), the extra is a Mail row to the bank alt, "Extra pet food.
+Pets keeps N.", and with no bank alt set it is kept as before. Tested
+in `tools/test_petfoodkeep.lua`.
 
 ## All characters
 
@@ -680,6 +713,26 @@ it works from addon code), one stack every `Errands.STEP`, each slot read
 again first; a stack that does not move means the other side is full, and
 the run stops and says so. Nothing in combat. The bank is read only for a
 click. Not yet seen in game.
+
+## The Butler bar
+
+The owner said build it (2026-11-16, from a mockup; copied from Forever):
+at a vendor, mailbox or bank a slim bar hangs under the game's own window,
+so the big window opens only when asked. Off unless ticked: "Butler Bar:"
+after the Open at the bank row on the Selling page (`placeBar`, account
+wide, never rename it). It shows where the window would have opened by
+itself, and Open on the bar brings the window up for that visit. Vendor:
+the stacks under Sell, their worth and the Sell button (the secure one,
+sat on the bar out of combat, handed back to UIParent in a fight), and
+left of it "Buy N" when this vendor sells what the craft queue needs
+(`PlaceBar:WordBuy`, `PlaceBuy`, `Jobs:BuyAtVendor`, through Tradeskills).
+Mailbox: Fill mail for the next character. Bank: Move to bank and Take
+from bank. The game's windows are never hidden, moved or changed: the bar
+is our own frame on UIParent anchored to theirs (`PlaceBar.GAMES`).
+Hidden while the window is up, in a fight and once the place is left;
+redrawn only when verdicts, bags or errands change. Tested in
+`tools/test_placebar.lua` and `tools/test_vendorbuy.lua`. Not yet seen in
+game.
 
 ## The name picker
 
@@ -939,8 +992,9 @@ while the run goes. Without Tradeskills the row is as before.
 Tradeskills' own Buy materials button over the vendor window hides while
 Butler is loaded and opens at vendors (the owner, 2026-10-18), so at a
 vendor with something for the queue and no buy step here,
-`Jobs:VendorStep` adds a Buy from a vendor row made from the offer. Tested
-in `tools/test_vendorbuy.lua`.
+`Jobs:VendorStep` adds a Buy from a vendor row made from the offer. The
+Butler bar has the same Buy (see "The Butler bar"). Tested in
+`tools/test_vendorbuy.lua`.
 
 Profession cooldowns (the owner said yes, 2026-10-12): Tradeskills'
 `Jobs()` also gives each character's ready cooldown as a step, `{ kind =
@@ -1318,6 +1372,10 @@ next hover builds it again at most once every `WhoHas.REBUILD_GAP` (1 s).
 unticked, never rename it) and `/bbutler whohas`. Tested in
 `tools/test_whohas.lua`. Not yet seen in game.
 
+"You have N" (a player asked, 2026-11-18, from Forever): when only the
+character playing holds an item, the lines say "You have 150" and where,
+in place of nothing. Tested in `tools/test_whohas.lua`.
+
 ## Keep on each character
 
 A player asked, the owner said build it (2026-10-17): keep a number of an
@@ -1489,6 +1547,14 @@ _G.BlackthornesTS.Butler:VendorPrice(itemID)   -- copper for one, or nil
 on unless picked Off, never rename it; Shift key `vendorPrice`). `/bbutler
 probe` has a "vendor prices" line. Tested in `tools/test_vendorprices.lua`.
 If Tradeskills changes the call, change `VendorPrices.FromTradeskills`.
+
+What vendors pay (a player asked, the owner said build it, 2026-11-18,
+from Forever): "Vendors pay 5c each" goes above "Vendors sell it for",
+and with Shift on a bag stack "This stack of 20: 1s"
+(`VendorPrices:AddLine`, `VendorPrices.SellPrice`), under the same Vendor
+Price choice. Era has no Forever price table, so tests give sell prices
+through `fake.info`. Tested in `tools/test_vendorprices.lua` and
+`tools/test_tooltipshift.lua`.
 
 ## Off, Shift or Always on tooltips
 
@@ -1663,11 +1729,53 @@ Bags:" under BAGS on the General page, and `/bbutler bags [on|off]`
   tab only (`BagWindow:PlaceHint`: beside the gold when it fits, else on
   its own line under it). No tooltip line and no drag and drop (the
   owner). Tested in `tools/test_bagaltmenu.lua`.
+- **The keyring** (a player's report, 2026-11-14: it didn't open or show):
+  Butler Bags doesn't show the keyring, so the game's window holding it
+  (`BagWindow.HoldsKeyring`, its bag ID `BagWindow.KeyringID()`:
+  `Enum.BagIndex.Keyring`, else `KEYRING_CONTAINER`, else -2) is never
+  veiled, and one veiled as a bag and reused for the keyring has its veil
+  lifted when it shows (`CoverFrame`). `ToggleBag` on the keyring never
+  opens or closes Butler's window. Tested in `tools/test_bagkeyring.lua`.
+- **In a fight** (a player's report, 2026-11-15: it wouldn't open in
+  combat). Its squares are the game's item buttons, so the game may guard
+  the window, and then addon code can't show or hide it in a fight
+  (`BagWindow:Locked`). So it is readied before any fight (`Secure`: built,
+  placed, squares made, at login and when turned on; in a fight it waits
+  for `PLAYER_REGEN_ENABLED`), and `SecureHandlerWrapScript` lines on the
+  game's bag windows show and hide it from the game's own guarded code,
+  only in a fight and never for the keyring; the game's windows are only
+  wrapped, never touched. A guarded window's close gem gets a secure
+  cover, up only in a fight (`SecureClose`). Not guarded, `Settle` shows
+  and hides it as before, in a fight too. Drawing happens in its OnShow
+  (`Opened`), whoever shows it. Tested in `tools/test_bagwindow.lua`. Not
+  yet seen in game.
+
+- **The Butler Bags key** (2026-11-18, from Forever): "Butler Bags"
+  under Blackthornes Butler in the game's Key Bindings (`Bindings.xml`)
+  clicks a hidden secure button (`BlackthornesButlerBagsKey`,
+  `BagWindow.BINDING`) that opens and closes the window whether Use
+  Butler Bags is on or off, so another bag key can stay as it is. With
+  the box off nothing is hooked or veiled. In a fight the button's own
+  guarded line shows and hides it (`ReadyKey`, `KeyPressed`). Tested in
+  `tools/test_bagkey.lua`. Not yet seen in game.
 
 Saved, account wide, never rename them: `bagWindow` (off unless ticked),
 `bagGroupBy`, `bagItemSize`, `bagItemLevel`, `bagNewGlow`, `bagEmptySlots` (unread), `bagScale`,
 `bagPoint`, `bagRelPoint`, `bagX`, `bagY`. Tested in
 `tools/test_bagwindow.lua`. Not yet seen in game.
+
+## Marks on the game's bags
+
+The owner said build it (2026-11-16, from a mockup; copied from Forever):
+Butler Bags' marks (coin, letter, arrow and the rest, `BagWindow`'s
+`ShowMark`) on the squares the game draws, for players who keep the
+game's bags. Off unless ticked: "Marks on Bags:" on the General page
+(`bagMarks`, account wide, never rename it). `UI/BagMarks.lua`: each mark
+is our own texture on our own small frame over the square, made out of
+combat only; nothing of the game's is hidden, moved or changed. A square
+is repainted only when its mark changed, bursts are coalesced, and
+nothing runs while no bag window is open or while Butler Bags stands in
+for the game's. Tested in `tools/test_bagmarks.lua`. Not yet seen in game.
 
 ## Butler's voice
 

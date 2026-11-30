@@ -108,6 +108,12 @@ Every Forever catch-up checks this note first, before sorting commits into
   calls it uses (`CreateFrame`, `C_Timer.After`, `GetTime`, the usual frame
   methods) are all in Era, so nothing needed a fallback.
 - No Arrow Size here: the shared choice is heard and left alone.
+- Forever's shared Settings rows from the 2026-11-21 idea check ("Butler
+  Bar:", "Marks on Bags:", "Store in Bank:") are Classic's own separate
+  rows on the Selling, General and Bank Alt pages, as Classic's Settings
+  were laid out before.
+- Era has no Forever item price table, so tests that need what a vendor
+  pays give it through `fake.info`.
 - The Bags window's chips shrink the room round their words when the row
   would run under Group By (Classic's own fit, kept from before).
 - The Bags window's search box leaves room for Classic's own Sort button

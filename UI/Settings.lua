@@ -951,6 +951,7 @@ function SettingsUI:SyncBankAlt()
     end
     if controls.bankAltAuctions then controls.bankAltAuctions:SetChecked(BankAlt:AuctionsOn()) end
     if controls.bankAltFullStacks then controls.bankAltFullStacks:SetChecked(BankAlt:FullStacksOn()) end
+    if controls.bankAltStore then controls.bankAltStore:SetChecked(BankAlt:StoreOn()) end
 end
 
 --- The Tradeskills list picked on the Lists page: { name, id, items }, or
@@ -1075,6 +1076,15 @@ function SettingsUI:BuildPages()
         ns.db.openAtBank = checked
     end, true)
     controls.openAtBank:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    -- The slim bar under the game's window, in the big window's stead
+    -- (UI/PlaceBar.lua). Off unless ticked.
+    local barRow = pages:Row("selling", 1, L["Butler Bar:"],
+        L["Shows a small bar under the vendor, mailbox or bank window, in place of the Butler window. Click Open on the bar when you want the window."])
+    controls.placeBar = Widgets.CreateCheckbox(barRow, L["On"], function(checked)
+        if ns.PlaceBar then ns.PlaceBar:SetOn(checked) else ns.db.placeBar = checked end
+    end, true)
+    controls.placeBar:SetPoint("TOPLEFT", CONTROL_X, -2)
 
     -- Mail running out on any of your characters (Logic/MailRunsOut.lua,
     -- the owner said build it 2026-11-09). Off unless ticked.
@@ -1487,6 +1497,15 @@ function SettingsUI:BuildPages()
     end, false)
     controls.bankAltFullStacks:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- Store in Bank (the owner said build it, 2026-11-17): on the bank alt
+    -- itself, the ticked kinds go under Bank for Move to bank.
+    local storeRow = pages:Row("bankalt", 2, L["Store in Bank:"],
+        L["On the bank alt, everything ticked above goes in the bank when you click Move to bank."])
+    controls.bankAltStore = Widgets.CreateCheckbox(storeRow, L["On"], function(checked)
+        ns.BankAlt:SetStore(checked)
+    end, false)
+    controls.bankAltStore:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- Gold: the gold fund (the owner asked 2026-10-11). The usual amount on
     -- the left, one character's own on the right. Logic/Funds.lua.
     pages:Section("gold", 1, L["GOLD FUND"])
@@ -1701,6 +1720,15 @@ function SettingsUI:BuildPages()
     end, false)
     controls.swapWhenFull:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- Butler's marks on the game's own bag squares (UI/BagMarks.lua). Off
+    -- unless ticked.
+    local marksRow = pages:Row("general", 1, L["Marks on Bags:"],
+        L["Shows Butler's marks on your bags: sell, mail, upgrade, quest and needed items."])
+    controls.bagMarks = Widgets.CreateCheckbox(marksRow, L["Show"], function(checked)
+        if ns.BagMarks then ns.BagMarks:SetOn(checked) else ns.db.bagMarks = checked end
+    end, false)
+    controls.bagMarks:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     pages:Section("general", 2, L["ADDONS"])
 
     -- Debug and the client check are typed only (/bbutler debug, probe;
@@ -1794,10 +1822,12 @@ function SettingsUI:Refresh()
     controls.questBuy:SetChecked(ns.db.questBuy == true)
     controls.mailRunsOut:SetChecked(ns.db.mailRunsOut == true)
     controls.openAtBank:SetChecked(ns.db.openAtBank ~= false)
+    controls.placeBar:SetChecked(ns.db.placeBar == true)
     if controls.mailContents then controls.mailContents:SetChecked(ns.MailContents:Enabled()) end
     controls.freeSpace:SetChecked(ns.db.freeSpace ~= false)
     controls.trashCan:SetChecked(ns.db.trashCan ~= false)
     controls.swapWhenFull:SetChecked(ns.db.swapWhenFull == true)
+    controls.bagMarks:SetChecked(ns.db.bagMarks == true)
     controls.buyMany:SetChecked(ns.BuyMany:IsOn())
     controls.whoHas:Sync()
     controls.verdictTip:Sync()

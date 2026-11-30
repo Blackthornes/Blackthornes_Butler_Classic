@@ -75,7 +75,7 @@ suite.check("an on line reads as Always", Shift:Mode(ns.db.whoHas ~= false, "who
 suite.check("an off line reads as Off", Shift:Mode(false, "whoHas") == Shift.OFF)
 local lines = Hover()
 suite.check("as before, both lines show and no hint", Find(lines, "Your characters have") and
-    (lines[#lines] or ""):find("^Butler:") and Count(lines, HINT) == 0, table.concat(lines, " / "))
+    Find(lines, "Butler:") and Count(lines, HINT) == 0, table.concat(lines, " / "))
 
 ns.HandleSlash("settings")
 local controls = ns.SettingsUI.controls
@@ -91,10 +91,12 @@ lines = Hover()
 suite.check("with Shift up Who has it waits", Find(lines, "Your characters have") == nil, table.concat(lines, " / "))
 suite.check("the verdict still shows", Find(lines, "Butler: Sell") ~= nil)
 suite.check("and the hint comes after it, once", lines[#lines] == HINT and Count(lines, HINT) == 1
-    and Find(lines, "Butler: Sell") == #lines - 1, table.concat(lines, " / "))
+    and Find(lines, "Butler: Sell") < #lines, table.concat(lines, " / "))
 
--- Both on Shift: the hint still goes on once.
+-- Both on Shift: the hint still goes on once. Era's Vendor Price line has
+-- its own stepper, so it goes on Shift too.
 controls.verdictTip:Pick(controls.verdictTip:GetValue() - 1)
+controls.vendorPrice:Pick(controls.vendorPrice:GetValue() - 1)
 lines = Hover()
 suite.check("both on Shift: only the hint", #lines == 1 and lines[1] == HINT, table.concat(lines, " / "))
 
@@ -110,8 +112,9 @@ Shift.shared.OnModifier("RSHIFT")
 lines = GameTooltip._lines
 suite.check("Shift down redraws the tooltip", refreshed == 1)
 suite.check("with both lines and no hint", Find(lines, "Your characters have")
-    and (lines[#lines] or ""):find("^Butler: Sell") and Count(lines, HINT) == 0, table.concat(lines, " / "))
+    and Find(lines, "Butler: Sell") and Count(lines, HINT) == 0, table.concat(lines, " / "))
 shiftDown = false
+controls.vendorPrice:Pick(controls.vendorPrice:GetValue() + 1)
 
 -- In the second after login, before the verdict's hook is in, Who has it
 -- on Shift adds the hint itself.
