@@ -93,6 +93,14 @@ function WayArrow:Clear()
     self:Changed()
 end
 
+--- The pill showed "You're there" a moment (UI/WayArrow.lua): the arrow
+--- puts itself away as its close gem does, with its map marker (the owner,
+--- 2026-12-05).
+function WayArrow:Arrived()
+    self:Clear()
+    return true
+end
+
 --- Something the arrow shows changed: work it out again on the next draw.
 function WayArrow:Changed()
     self.listedAt = nil

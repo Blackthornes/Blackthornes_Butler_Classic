@@ -68,6 +68,36 @@ suite.check("said in yards", state.distance == "300 yd", state.distance)
 ArrowUI:Draw(true)
 suite.check("the dial shows", ArrowUI.frame and ArrowUI.frame:IsShown())
 
+-- Standing at the trainer: the green check a moment, then the arrow puts
+-- itself away with its map marker (the owner, 2026-12-05).
+do
+    where = { map = 37, x = 0.55, y = 0.50 }
+    if ns.SpotMarker then
+        ns.SpotMarker:Show({ map = 37, x = 55, y = 50 }, { name = "Mage trainer", arrow = Arrow })
+    end
+    clock = clock + 5
+    ArrowUI:Draw(true)
+    suite.check("there, the pill shows its check", ArrowUI.state.mode == "arrived" and ArrowUI.frame:IsShown()
+        and ArrowUI.check:IsShown(), ArrowUI.state.mode)
+    for _ = 1, (ArrowUI.ARRIVED_HOLD - 1) * 2 do
+        clock = clock + 0.5
+        ArrowUI:Draw()
+    end
+    suite.check("and stays a moment", Arrow.IsOn() and ArrowUI.frame:IsShown())
+    clock = clock + 0.5
+    ArrowUI:Draw()
+    clock = clock + 0.5
+    ArrowUI:Draw()
+    suite.check("then puts itself away", not Arrow.IsOn() and not ArrowUI.frame:IsShown())
+    if ns.SpotMarker then
+        suite.check("with its map marker", ns.SpotMarker.current == nil)
+    end
+    ArrowUI:Draw(true)
+    suite.check("and does not come back by itself", not Arrow.IsOn() and not ArrowUI.frame:IsShown())
+    where = { map = 37, x = 0.45, y = 0.50 }
+    Arrow:Aim({ name = "Mage trainer: Jennea Cannon", zone = "Elwynn Forest", map = 37, x = 0.55, y = 0.50 })
+end
+
 -- Inside a dungeon it hides.
 inside = true
 clock = clock + 5

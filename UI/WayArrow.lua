@@ -206,6 +206,37 @@ end
 --------------------------------------------------------------------------------
 
 --- The close gem: the arrow put away until Show the way aims it again.
+--- How long the pill shows "You're there" before it puts itself away,
+--- seconds (the owner, 2026-12-05: stay a moment, then go).
+ArrowUI.ARRIVED_HOLD = 3
+
+--- True when the arrow, there for ARRIVED_HOLD at the same place, put
+--- itself away (WayArrow:Arrived).
+function ArrowUI:PutAwayOnArrival(state)
+    if state.mode ~= "arrived" then return false end
+    local place = ns.WayArrow:Place() or {}
+    local key = ("%s|%s|%s"):format(tostring(place.map), tostring(place.x), tostring(place.y))
+    local now = Clock()
+    -- A new place, or not drawn for a while (the dial rests to every half
+    -- second at most): the moment starts now.
+    local seen = self.arrivedSeen
+    self.arrivedSeen = now
+    if self.arrivedKey ~= key or not self.arrivedAt or now < self.arrivedAt
+        or not seen or now - seen > 1 then
+        self.arrivedAt, self.arrivedKey = now, key
+        return false
+    end
+    if now - self.arrivedAt < ArrowUI.ARRIVED_HOLD then return false end
+    self.arrivedAt, self.arrivedKey = nil, nil
+    if not ns.WayArrow:Arrived(state) then return false end
+    self.shown = nil
+    ArrowUI.Wins(false)
+    ns.TomTom:Clear()
+    if ns.TravelCard then ns.TravelCard:Hide() end
+    if self.frame then self.frame:Hide() end
+    return true
+end
+
 function ArrowUI:Close()
     ns.WayArrow:Clear()
 end
@@ -308,6 +339,8 @@ function ArrowUI:Draw(force)
 
     local state = ns.WayArrow:State(Clock())
     self.state = state
+    -- Not there (or hidden): the moment there starts again next time.
+    if state.mode ~= "arrived" then self.arrivedAt, self.arrivedKey = nil, nil end
 
     -- Nothing aimed at: out of the way until Show the way is clicked.
     if state.mode == "off" or state.mode == "inside" then
@@ -334,6 +367,9 @@ function ArrowUI:Draw(force)
         return
     end
     self.shown = true
+
+    -- There: the green check a moment, then the arrow puts itself away.
+    if self:PutAwayOnArrival(state) then return end
 
     -- The steps of a trip, beside the dial or TomTom's arrow alike.
     if ns.TravelCard then ns.TravelCard:Update(state) end
