@@ -84,9 +84,14 @@ function WayArrow:Aim(place)
     return true
 end
 
---- Put the arrow away.
+--- Put the arrow away, and the gold map marker laid with it
+--- (UI/SpotMarker.lua), so nothing is left behind.
 function WayArrow:Clear()
     if ns.charDB then ns.charDB.wayArrowPlace = nil end
+    local marker = ns.SpotMarker
+    if marker and type(marker.current) == "table" and marker.current.arrow == self then
+        pcall(marker.Clear, marker)
+    end
     self:Changed()
 end
 
@@ -345,10 +350,23 @@ function WayArrow:TripState(state, trip, here)
 end
 
 --- Opening a trainer or vendor once you are there: the arrow's job is done.
-function WayArrow:Reached()
-    if not self:Place() then return end
+--- Opening the very trainer it points at counts too, wherever you stand:
+--- a spot saved a little off kept the arrow up after training, and back
+--- at every login (2026-11-30).
+function WayArrow:Reached(atTrainer)
+    local place = self:Place()
+    if not place then return end
     local state = self:State(Number(Read(_G.GetTime)) or 0)
-    if state.mode == "arrived" then self:Clear() end
+    if state.mode == "arrived" or (atTrainer and WayArrow.IsTheOne(place)) then self:Clear() end
+end
+
+--- True when the NPC you are talking to is the one the place is named for
+--- ("Mage trainer: Jennea Cannon").
+function WayArrow.IsTheOne(place)
+    local npc = Plain(Read(_G.UnitName, "npc"))
+    local name = Plain(place and place.name)
+    if not (npc and name) then return false end
+    return name == npc or name:sub(-(#npc + 2)) == ": " .. npc
 end
 
 function WayArrow:OnEnable()
@@ -360,7 +378,7 @@ function WayArrow:OnEnable()
             return WayArrow:Aim({ name = title, zone = spot.zone, map = spot.mapID, x = spot.x, y = spot.y })
         end
     end
-    ns.RegisterEvent(self, "TRAINER_SHOW", function() WayArrow:Reached() end)
+    ns.RegisterEvent(self, "TRAINER_SHOW", function() WayArrow:Reached(true) end)
     ns.RegisterEvent(self, "MERCHANT_SHOW", function() WayArrow:Reached() end)
 end
 
