@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 0.11.0
+
+- Auction Only If It Pays sets how much better than a vendor the auction house must be.
+- Fill mail works without Tradeskills.
+- A key opens or closes the Butler window.
+- Item rows link in chat and try on gear.
+- The way there walks around zones too high for you.
+- The way there leads a ghost back to its body.
+- Various bug fixes.
+
 ## 0.10.0
 
 - Reset This Item clears every choice you made for an item.

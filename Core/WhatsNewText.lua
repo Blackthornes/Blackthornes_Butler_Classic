@@ -5,6 +5,14 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "0.11.0", lines = {
+        "Auction Only If It Pays sets how much better than a vendor the auction house must be.",
+        "Fill mail works without Tradeskills.",
+        "A key opens or closes the Butler window.",
+        "Item rows link in chat and try on gear.",
+        "The way there walks around zones too high for you.",
+        "The way there leads a ghost back to its body.",
+    } },
     { version = "0.10.0", lines = {
         "Reset This Item clears every choice you made for an item.",
         "A Butler bar hangs under the vendor, mailbox and bank windows.",
@@ -17,11 +25,5 @@ ns.WHATS_NEW = {
     { version = "0.8.0", lines = {
         "Keep Across Characters lets you keep a set number of an item across all your characters.",
         "Swap When Full now offers a swap for quest loot.",
-    } },
-    { version = "0.7.0", lines = {
-        "Item icons now have a ring and a name colour that match their quality.",
-        "Stack counts show on the corner of item icons.",
-        "Items show a small mark and colour for what to do with them.",
-        "Worth shows in gold, silver and copper coins, lined up in columns.",
     } },
 }

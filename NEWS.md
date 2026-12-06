@@ -23,6 +23,18 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 0.11.0
+
+- Auction Only If It Pays sets how much better than a vendor the auction house must be.
+- Fill mail works without Tradeskills.
+- A key opens or closes the Butler window.
+- Item rows link in chat and try on gear.
+- The way there walks around zones too high for you.
+- The way there leads a ghost back to its body.
+
+Fixes and changes:
+- Various bug fixes.
+
 ## 0.10.0
 
 - Reset This Item clears every choice you made for an item.
