@@ -3,7 +3,7 @@
 Where this Classic Era copy stands against Forever Butler
 (`Blackthornes/Blackthornes_Butler`). Forever is only ever read from here.
 
-Last Forever commit copied over: `112ff29` (Forever main, 2026-11-02).
+Last Forever commit copied over: `b9b176e` (Forever main, 2026-12-05).
 The first copy was made from `3cd8d77` (Forever main, the merge of
 its PR #183, 2026-10-23). This copy was made from it with its history on
 2026-10-24.
@@ -144,6 +144,29 @@ Copied over since, one at a time:
   `58a391b` Store in Bank, `2b1b78f` "You have N" and what vendors pay,
   `69d34de` extra pet food to the bank alt (needs Pets Classic's Food to
   Keep). Classic keeps its own separate Settings rows.
+
+- The catch-up of 2026-12-06 (cherry-picked; Classic's own CLAUDE.md notes
+  kept): `48a9f72` gold goals scroll when tall (the window keeps its size
+  on Classic, so only the scrolling came over), `16cc425`, `8761fa1`,
+  `343c09c`, `ec7d96e`, `c013bfd` Butler Bags in a fight and Item Size,
+  `7e23bf1`, `baac300`, `f402041`, `2685d42`, `02eb15f` judging fixes,
+  `b7468ae` bag gold with coin icons, `fe79bc6` and `bb13996` Fill mail
+  without Tradeskills (`Logic/MailFill.lua`), `4fec13d` mail rules stay on
+  this realm and side (Classic's `Everyone.SameSide`), `a0e4281`,
+  `72b9fd3`, `cf1492f`, `1a9687b` and `e6d24c7` Take from bank and the
+  keep (no Restock yet, so only its own crafts and the keep),
+  `be5110a` the Wait tag's words, `8dd956b`, `bac4167`, `4862cfa`
+  (with Classic's own `Errands:CharacterEntries`), `b9b176e`, `6f70cc1`
+  Auction Only If It Pays, `d1a93f8` Shift and Ctrl clicks on item rows,
+  `07b84f8` a key for the window.
+  Left out: `7398b52` (Classic keeps its size already), `4908290`
+  (`Logic/ClassTraining.lua` stays the same as Equipment Classic's),
+  `9cb5a62` (Forever's blank realm), `889e11a` (no open-reason rows here),
+  `6548649` (Forever quest data), `da98782` and `b7573a9` (new looks wait
+  for a mockup), the Tradeskills-only work (Upgrade Mail list and the
+  rest), and the bigger features still to come one at a time: Quick
+  Marks, per-character marks, the Quest Items group and kinds, Restock,
+  search words and the Butler Bank tab.
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.

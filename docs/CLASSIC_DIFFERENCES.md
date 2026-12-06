@@ -134,3 +134,17 @@ Every Forever catch-up checks this note first, before sorting commits into
   `UI/Settings.lua`. Forever's Butler has none of it.
 - Docking beside the auction house, mailbox, vendor and trainer (2026-10-30) is in the
   shared file, so Forever has none of it either.
+
+## The 2026-12-06 catch-up
+
+- Gold goals keep the window's size (the WINDOWS KEEP SIZE rule): Forever
+  grows the window to the screen (`UI:ScreenRoom`); Classic caps the goals
+  panel inside the window and lets it scroll (`UI:PlaceGoals`,
+  `LIST_MIN`).
+- Same realm and side: `Everyone.SameSide(entry, me)` is Classic's own
+  (a missing realm or faction counts as the same), and `Everyone.Ours`
+  asks it first. Forever's blank-realm version was not taken.
+- `Errands:CharacterEntries` lists the same characters as Classic's
+  `Characters()` (through `Everyone.Ours`), with their keys.
+- Take from bank (`Errands:BankWants`) has no Restock part yet;
+  `ns.Restock` is read only when it exists.
