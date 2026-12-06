@@ -7,9 +7,11 @@
 -- To box and closes the list.
 --
 -- The button is Butler's own frame on UIParent, placed by screen position
--- next to the To box. Nothing is parented to, hidden, shown or written on
--- the game's mail frames; the only call into them is the To box's own
--- SetText. It hides in a fight and whenever Send Mail is not showing, and
+-- next to the To box. It sits right up to the postage cost, so it covers
+-- the game's "Postage:" word whole while the cost itself stays in view
+-- (2026-12-03: half a word peeked out beside the button). Nothing is
+-- parented to, hidden, shown or written on the game's mail frames; the only
+-- call into them is the To box's own SetText. It hides in a fight and whenever Send Mail is not showing, and
 -- it only looks while a mailbox is open.
 --
 -- Saved, account wide, never rename them: `namePicker` (nil reads as off, 2026-11-10)
@@ -119,6 +121,18 @@ function Picker:Entries()
     return entries
 end
 
+--- Whether the list would have any name, from the last time it was read.
+--- The look every Picker.LOOK seconds asks this, not Entries: Entries asks
+--- Tradeskills for every character's bags, bank and mail, and doing that
+--- five times a second lagged the game at the mailbox (2026-11-27). Read
+--- again on each visit, when the list opens and after a mail goes.
+function Picker:HasEntries()
+    if self.hasEntries == nil then
+        self.hasEntries = #self:Entries() > 0
+    end
+    return self.hasEntries
+end
+
 --------------------------------------------------------------------------------
 -- Remembering the last name mailed
 --------------------------------------------------------------------------------
@@ -138,6 +152,7 @@ function Picker:Sent()
         if ok and type(full) == "string" and full ~= "" then name = full end
     end
     ns.db.namePickerLast = name
+    self.hasEntries = nil
 end
 
 function Picker:Failed()
@@ -171,7 +186,8 @@ function Picker:BuildButton()
         button.label:SetPoint("LEFT", button, "LEFT", 8, 0)
     end
     local width = Theme.TextWidth and Theme.TextWidth("small", L["Pick"]) or 30
-    button:SetWidth(math.max(44, (tonumber(width) or 30) + 30))
+    button.naturalWidth = math.max(44, (tonumber(width) or 30) + 30)
+    button:SetWidth(button.naturalWidth)
     DrawArrow(button)
     button:Hide()
     self.button = button
@@ -281,6 +297,7 @@ function Picker:Toggle()
     end
     if InCombat() or not (self.button and self.button:IsShown()) then return end
     local entries = self:Entries()
+    self.hasEntries = #entries > 0
     if #entries == 0 then return end
     self:FillMenu(entries)
     local menu = self.menu
@@ -325,6 +342,79 @@ function Picker.BoxSpot()
     return right * ratio, (top + bottom) / 2 * ratio
 end
 
+-- Left and right of a frame or text on UIParent, or nil.
+local function Span(object)
+    if not object then return nil end
+    local left = tonumber(Ask(object, "GetLeft"))
+    local right = tonumber(Ask(object, "GetRight"))
+    if not (left and right) or right <= left then return nil end
+    local scale = tonumber(Ask(object, "GetEffectiveScale")) or 1
+    local uiScale = tonumber(Ask(UIParent, "GetEffectiveScale")) or 1
+    if uiScale <= 0 then uiScale = 1 end
+    local ratio = scale / uiScale
+    return left * ratio, right * ratio
+end
+
+local function PostageWords()
+    local words = {}
+    for _, key in ipairs({ "POSTAGE_COLON", "POSTAGE" }) do
+        local text = Trim(rawget(_G, key))
+        if text then words[#words + 1] = text end
+    end
+    return words
+end
+
+local function IsPostage(text, words)
+    if type(text) ~= "string" then return false end
+    for _, word in ipairs(words) do
+        if text == word or text:find(word, 1, true) == 1 then return true end
+    end
+    return false
+end
+
+--- The game's "Postage:" words on Send Mail, or nil. Found by their text
+--- among the page's own pieces, since the game gives them no name.
+function Picker.PostageLabel()
+    local words = PostageWords()
+    if #words == 0 then return nil end
+    local cost = rawget(_G, "SendMailCostMoneyFrame")
+    local places = { rawget(_G, "SendMailFrame"), Ask(cost, "GetParent"), rawget(_G, "MailFrame") }
+    for _, place in ipairs(places) do
+        local ok, regions = pcall(function() return { place:GetRegions() } end)
+        if ok and type(regions) == "table" then
+            for _, region in ipairs(regions) do
+                if Ask(region, "GetObjectType") == "FontString"
+                    and IsPostage(Ask(region, "GetText"), words) then
+                    return region
+                end
+            end
+        end
+    end
+    return nil
+end
+
+--- Where the button goes: its right edge and width on UIParent. It sits
+--- right up to the postage cost and is wide enough to cover the "Postage:"
+--- words whole. Without the cost on screen it sits just right of the To box.
+function Picker:CoverSpot(boxRight, natural)
+    local labelLeft, labelRight = Span(self.postageLabel)
+    if not labelLeft then
+        self.postageLabel = Picker.PostageLabel()
+        labelLeft, labelRight = Span(self.postageLabel)
+    end
+    local costLeft = Span(rawget(_G, "SendMailCostMoneyFrame"))
+    local right = labelRight and (labelRight + 1) or (costLeft and costLeft - 1)
+    if right and costLeft and right > costLeft - 1 then right = costLeft - 1 end
+    if not right or right - natural < boxRight + GAP then
+        return boxRight + GAP + natural, natural
+    end
+    local width = natural
+    if labelLeft and right - labelLeft + 2 > width then
+        width = math.max(natural, math.min(right - labelLeft + 2, right - boxRight - GAP))
+    end
+    return right, width
+end
+
 function Picker:Hide()
     if self.button then self.button:Hide() end
     self:CloseMenu()
@@ -337,15 +427,18 @@ function Picker:Update()
         return
     end
     local x, y = Picker.BoxSpot()
-    if not x or #self:Entries() == 0 then
+    if not x or not self:HasEntries() then
         self:Hide()
         return
     end
     local button = self:BuildButton()
-    if self.spotX ~= x or self.spotY ~= y or not button:IsShown() then
+    local right, width = self:CoverSpot(x, button.naturalWidth or 44)
+    if self.spotX ~= right or self.spotY ~= y or self.spotWidth ~= width
+        or not button:IsShown() then
+        button:SetWidth(width)
         button:ClearAllPoints()
-        button:SetPoint("LEFT", UIParent, "BOTTOMLEFT", x + GAP, y)
-        self.spotX, self.spotY = x, y
+        button:SetPoint("RIGHT", UIParent, "BOTTOMLEFT", right, y)
+        self.spotX, self.spotY, self.spotWidth = right, y, width
     end
     button:Show()
     -- The list closes a moment after the mouse leaves it and the button.
@@ -365,6 +458,8 @@ end
 --- A frame of our own that looks only while a mailbox is open.
 function Picker:Watch(on)
     self.atMailbox = on and true or false
+    self.postageLabel = nil
+    self.hasEntries = nil
     if not self.watcher then
         self.watcher = CreateFrame("Frame")
         self.watcher.wait = 0

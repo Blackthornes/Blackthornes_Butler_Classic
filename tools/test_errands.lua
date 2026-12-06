@@ -230,7 +230,14 @@ local fillMail = _G.BlackthornesTS.Butler.FillMail
 _G.BlackthornesTS.Butler.FillMail = nil
 env.Fire("MAIL_SHOW")
 ok, why = Errands:FillMail()
-suite.check("without Tradeskills it says so", not ok and why:find("Tradeskills", 1, true) ~= nil)
+suite.check("with no Send Mail page it says so", not ok and why:find("mailbox", 1, true) ~= nil, why)
+-- Butler fills it itself then (2026-11-22): the To box gets Bob's name.
+_G.SendMailNameEditBox = env.Stub()
+ok, why = Errands:FillMail()
+suite.check("without Tradeskills Butler fills the mail itself", ok == true, why)
+suite.check("and the To box gets the name", SendMailNameEditBox:GetText() ~= nil, SendMailNameEditBox:GetText())
+ns.MailFill.filling = false
+_G.SendMailNameEditBox = nil
 _G.BlackthornesTS.Butler.FillMail = function() error("boom") end
 ok = Errands:FillMail()
 suite.check("a Tradeskills that raises fills nothing", not ok)
@@ -274,6 +281,28 @@ UI.takeButton:GetScript("OnClick")(UI.takeButton)
 suite.check("takes the smallest stacks that cover the need", table.concat(used, ",") == "-1:2,-1:3",
     table.concat(used, ","))
 suite.check("and leaves the big one", fake.bags[-1][1] ~= nil and fake.bags[-1][1].count == 20)
+
+-- Keep on This Character never holds the bank back from this character's
+-- own crafts (the owner, 2026-11-29): it only stops an item leaving. The
+-- bags now hold 12 Silk Cloth and the bank 20; Tradeskills still asks for 10.
+ns.Bags:Changed()
+local savedGUID = _G.UnitGUID
+_G.UnitGUID = function(unit) if unit == "player" then return "Player-1-00000001" end end
+ns.KeepHere:Set(501, 32)
+suite.check("all of it kept: the craft still gets its 10", Errands:BankWants()[501] == 10,
+    tostring(Errands:BankWants()[501]))
+-- The keep still holds what Restock would mail to another character.
+ns.KeepHere:Set(501, 25)
+suite.check("a mail want is cut to what is past the keep",
+    Errands:PastKeep({ [501] = 15 })[501] == 7, tostring(Errands:PastKeep({ [501] = 15 })[501]))
+ns.KeepHere:Set(501, 0)
+ns.KeepHere:Set(501, 9999)
+used = {}
+Errands:TakeFromBank()
+suite.check("Keep All: Take from bank still moves it for the craft", #used > 0, table.concat(used, ","))
+ns.KeepHere:Set(501, 0)
+suite.check("no keep: as before", Errands:BankWants()[501] == 10, tostring(Errands:BankWants()[501]))
+_G.UnitGUID = savedGUID
 
 -- Gear in the bank that Equipment calls an upgrade to wear now comes out
 -- too: the better of two chests, and not a ring that waits on a level.

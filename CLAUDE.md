@@ -284,6 +284,26 @@ character can't disenchant. With Tradeskills missing or the disenchant
 value not known yet, it stays Look at it. Selling is still the Sell button.
 Tested in `tools/test_sisters.lua`.
 
+## Auction Only If It Pays
+
+From Forever (`6f70cc1`, the owner said build it from a mockup,
+2026-11-26; brought to Classic 2026-12-06): "Auction Only If It Pays:" on
+the Selling page, a drop-down of percents (`Verdicts.AUCTION_MARGINS`) the
+auction house must beat a vendor by, after its cut, before Butler says
+Auction. Saved account wide as `auctionMargin` (0 unless picked, so
+nothing changes; never rename it). Tested in `tools/test_auctionmargin.lua`.
+
+## Fill mail without Tradeskills
+
+From Forever (`fe79bc6`, `bb13996`, 2026-12-06): `Logic/MailFill.lua`
+fills the Send Mail page itself when Tradeskills is not loaded, and lists
+the player's characters from Butler's own notes. Mail rules only send to
+characters on this realm and side (`Everyone.SameSide`, Classic's own).
+Item rows take Shift-click (link in chat) and Ctrl-click (try on), and
+"Open or close the window" is a key binding with no key set
+(`Bindings.xml`). Tested in `tools/test_mailfill.lua`,
+`tools/test_itemclicks.lua` and `tools/test_windowkey.lua`.
+
 ## Wait for a better price
 
 The owner asked (2026-10-13) for items to auction to be folded away while

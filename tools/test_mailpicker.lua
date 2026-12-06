@@ -13,6 +13,12 @@
 --   6. Hidden in a fight, when Send Mail is not up, away from the mailbox
 --      and when unticked.
 --   7. Without Tradeskills only LAST MAILED shows; with nothing, no button.
+--   8. The look it takes every 0.2 s asks Tradeskills for your characters
+--      once a visit, not each time (a player's game lagged at the mailbox,
+--      2026-11-27); opening the list and a mail that went ask again.
+--   9. The button covers the game's "Postage:" words whole and stops short
+--      of the cost (the owner's screenshot, 2026-12-03: "stage:" peeked out
+--      to the right of the button).
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("mailpicker")
@@ -69,9 +75,10 @@ suite.check("nothing before a mailbox", not Showing())
 env.Fire("MAIL_SHOW")
 suite.check("at the mailbox the button shows", Showing())
 local point = Picker.button._point or {}
+local width = Picker.button:GetWidth()
 suite.check("placed on UIParent beside the To box",
-    point[2] == UIParent and point[4] == 304 and point[5] == 490,
-    tostring(point[4]) .. "," .. tostring(point[5]))
+    point[1] == "RIGHT" and point[2] == UIParent and point[4] - width == 304 and point[5] == 490,
+    tostring(point[1]) .. "," .. tostring(point[4]) .. "," .. tostring(width) .. "," .. tostring(point[5]))
 
 -- 3.
 suite.check("your characters, not the one playing or the other side",
@@ -136,8 +143,68 @@ Picker:Update()
 suite.check("without Tradeskills only LAST MAILED", Names() == "LAST MAILED, Bob Wither", Names())
 suite.check("the button still shows", Showing())
 ns.db.namePickerLast = nil
-Picker:Update()
+env.Fire("MAIL_CLOSED")
+env.Fire("MAIL_SHOW")
 suite.check("nothing to show: no button", not Showing())
+env.Fire("MAIL_CLOSED")
+
+-- 8.
+local asked = 0
+_G.BlackthornesTS = { Butler = { Holdings = function() asked = asked + 1 return holdings end } }
+env.Fire("MAIL_SHOW")
+suite.check("at the mailbox the button shows again", Showing())
+local before = asked
+for _ = 1, 25 do Picker:Update() end
+suite.check("25 looks ask Tradeskills no more", asked == before, tostring(asked - before))
+Picker:Toggle()
+suite.check("opening the list asks once", asked == before + 1, tostring(asked - before))
+suite.check("and lists them", Picker.menu:IsShown())
+Picker:CloseMenu()
+Picker:Sending("Cara Stonefield")
+env.Fire("MAIL_SEND_SUCCESS")
+before = asked
+Picker:Update()
+suite.check("a mail that went looks again", asked == before + 1, tostring(asked - before))
+Picker:Update()
+suite.check("then rests", asked == before + 1, tostring(asked - before))
+env.Fire("MAIL_CLOSED")
+
+-- 9. The game's page: the To box ends at 300, "Postage:" runs 380 to 440
+-- and the 30 copper starts at 442.
+_G.POSTAGE_COLON = "Postage:"
+local postage = env.Stub({ _text = "Postage:", _left = 380 })
+function postage:GetRight() return 440 end
+function postage:GetObjectType() return "FontString" end
+local other = env.Stub({ _text = "To:", _left = 200 })
+function other:GetRight() return 220 end
+function other:GetObjectType() return "FontString" end
+function SendMailFrame:GetRegions() return other, postage end
+_G.SendMailCostMoneyFrame = env.Stub({ _left = 442 })
+function SendMailCostMoneyFrame:GetRight() return 470 end
+Picker:Sending("Cara Stonefield")
+env.Fire("MAIL_SEND_SUCCESS")
+env.Fire("MAIL_SHOW")
+local function Cover()
+    local p = Picker.button._point or {}
+    local w = Picker.button:GetWidth()
+    if p[1] ~= "RIGHT" then return nil, nil, tostring(p[1]) end
+    return p[4] - w, p[4], (p[4] - w) .. " to " .. p[4]
+end
+local left, right, said = Cover()
+suite.check("the button covers the Postage word whole",
+    left ~= nil and left <= 380 and right >= 440, said)
+suite.check("and leaves the cost in view", right ~= nil and right <= 442, said)
+suite.check("and stays clear of the To box", left ~= nil and left >= 304, said)
+
+-- A longer word, as some languages have, still hides whole.
+postage._text = "Affranchissement :"
+_G.POSTAGE_COLON = "Affranchissement :"
+postage._left = 330
+env.Fire("MAIL_CLOSED")
+env.Fire("MAIL_SHOW")
+left, right, said = Cover()
+suite.check("a long word hides whole too",
+    left ~= nil and left <= 330 and right >= 440 and right <= 442 and left >= 304, said)
 env.Fire("MAIL_CLOSED")
 
 suite.done()

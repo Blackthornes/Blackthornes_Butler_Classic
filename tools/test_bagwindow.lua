@@ -312,6 +312,16 @@ do
     local all = BagWindow.goldLabel:GetText() or ""
     suite.check("the foot says this character's gold", mine:find("Gold: ", 1, true) == 1)
     suite.check("from the purse now", BagView.MyGold() == 864050)
+    -- 86 gold 40 silver 50 copper, as the game's bag shows it: coin icons,
+    -- no leading zeros, no "g", "s" or "c" letters.
+    suite.check("the gold shows with the game's coin icons",
+        mine:find("86|TInterface\\MoneyFrame\\UI-GoldIcon", 1, true) ~= nil
+        and mine:find("40|TInterface\\MoneyFrame\\UI-SilverIcon", 1, true) ~= nil
+        and mine:find("50|TInterface\\MoneyFrame\\UI-CopperIcon", 1, true) ~= nil)
+    suite.check("with no coin letters", not mine:find("|cffffd700g|r", 1, true))
+    suite.check("and no leading zeros", ns.Items.FormatCoins(180797):find("18|T", 1, true) == 1
+        and ns.Items.FormatCoins(180797):find("  7|T", 1, true) ~= nil
+        and ns.Items.FormatCoins(5):find("^5|T") ~= nil)
     suite.check("and every character's after it", all:find("All characters: ", 1, true) == 1)
     suite.check("adding the purse to the others", BagView.Gold() == 1864050)
     -- Only this realm and side, and never another account's characters.
@@ -419,6 +429,111 @@ do
     _G.SecureHandlerWrapScript, _G.InCombatLockdown = nil, nil
     _G.ContainerFrameCombinedBags._shown = true
     BagWindow:Hide()
+    BagWindow:SetOn(false)
+    EndFrame()
+end
+
+-- It opens full in a fight (a player's report, 2026-11-21: in combat the
+-- window opened empty, so no potion could be used from it). Its squares are
+-- laid out while it is closed, out of a fight, so they are in place.
+do
+    BagWindow:SetOn(true)
+    EndFrame()
+    BagWindow:Hide()
+    EndFrame()
+    local frame = BagWindow:Build()
+    local function Unplace()
+        for _, place in ipairs(ns.BagView.AllSlots()) do
+            local square = BagWindow.SquareAt(place.bag, place.slot)
+            if square then square._point = nil end
+        end
+    end
+    local function Placed()
+        local square = BagWindow.SquareAt(0, 2)
+        return square ~= nil and type(rawget(square, "_point")) == "table" and square:IsShown()
+    end
+
+    -- Readied at login and never opened: laid out all the same.
+    BagWindow.secured, BagWindow.header, BagWindow.prepared = nil, nil, nil
+    Unplace()
+    BagWindow:Secure()
+    EndFrame()
+    suite.check("readied before a fight, its squares are laid out while closed", Placed())
+    suite.check("laid out while closed, it stays closed", not frame:IsShown())
+
+    -- The bags change while it is closed: laid out again a little later.
+    Unplace()
+    BagWindow:Changed()
+    EndFrame()
+    suite.check("a change while closed lays it out again", Placed())
+
+    -- A fight starts before that: laid out as it starts.
+    Unplace()
+    BagWindow:Changed()
+    env.Fire("PLAYER_REGEN_DISABLED")
+    suite.check("a fight starting lays out what waited", Placed())
+    EndFrame()
+
+    -- In a fight and closed: nothing is laid out, it waits for the end.
+    Unplace()
+    _G.InCombatLockdown = function() return true end
+    BagWindow:Changed()
+    EndFrame()
+    suite.check("closed in a fight, nothing moves", not Placed() and BagWindow.layoutWaiting == true)
+    _G.InCombatLockdown = function() return false end
+    env.Fire("PLAYER_REGEN_ENABLED")
+    EndFrame()
+    suite.check("and it is laid out once the fight ends", Placed())
+
+    -- Not guarded, it lays out in a fight too, so new loot finds its place.
+    _G.InCombatLockdown = function() return true end
+    frame.IsProtected = function() return false end
+    Unplace()
+    BagWindow:Show()
+    local onShow = frame:GetScript("OnShow")
+    if onShow then onShow(frame) end
+    EndFrame()
+    suite.check("not guarded, it lays out in a fight", frame:IsShown() and Placed())
+
+    -- Guarded, its squares keep still in a fight.
+    local groupedBy = ns.BagView:GroupBy()
+    ns.BagView:SetGroupBy("bag")
+    BagWindow:Draw()
+    frame.IsProtected = function() return true end
+    Unplace()
+    BagWindow:Draw()
+    suite.check("guarded, its squares keep still in a fight", not Placed())
+    -- Its headings stay up too: a redraw in a fight hid every one and,
+    -- with the squares kept still, never showed them again.
+    local heading = BagWindow.HeadingAt(1)
+    suite.check("guarded, its headings stay up in a fight", heading ~= nil and heading:IsShown())
+    -- The squares can't be hidden in a fight, so another tab's list would
+    -- be drawn over them: it stays on Your bags until the fight ends.
+    BagWindow:SetTab("bank")
+    suite.check("guarded, it stays on Your bags in a fight", BagWindow.tab == "bags")
+    ns.BagView:SetGroupBy(groupedBy)
+    frame.IsProtected = nil
+    _G.InCombatLockdown = function() return false end
+    env.Fire("PLAYER_REGEN_ENABLED")
+    EndFrame()
+
+    -- Closed on the Bank tab, it is back on Your bags, laid out.
+    BagWindow:SetTab("bank")
+    Unplace()
+    BagWindow:Hide()
+    local onHide = frame:GetScript("OnHide")
+    if onHide then onHide(frame) end
+    EndFrame()
+    suite.check("closed on another tab, it opens on Your bags next", BagWindow.tab == "bags" and Placed())
+
+    -- The game's click reads the bag from the holder; nothing is written on
+    -- the square when the holder already gives it.
+    suite.check("the bag the click reads is known",
+        BagWindow.ReadsBag({ GetBagID = function() return 3 end }) == 3
+        and BagWindow.ReadsBag({ GetBagID = function() error("no bag") end }) == nil
+        and BagWindow.ReadsBag({}) == nil)
+
+    _G.InCombatLockdown = nil
     BagWindow:SetOn(false)
     EndFrame()
 end

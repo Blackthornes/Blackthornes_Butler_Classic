@@ -282,7 +282,43 @@ suite.check("a rank levels away keeps its own row, after the rest",
     and waiting[3].state == "far", waiting[3] and waiting[3].label)
 level = 22
 
+
+-- 6. Many characters: the window keeps its size (Classic) and the goals scroll.
+for i = 1, 20 do
+    data["Player-1-X" .. i] = { name = "Alt Number" .. i, level = 18, className = "Warrior", money = 1 * G,
+        goals = { { kind = "class", cost = 1 * G, label = "Class spells: 1 to train" } }, at = 1 }
+end
+local mostCharacters = GoalsUI.MOST_CHARACTERS
+GoalsUI.MOST_CHARACTERS = 30
+UI:SetView("bags")
+local before = UI.frame:GetHeight()
+UI:SetView("all")
+suite.check("the window keeps its size", UI.frame:GetHeight() == before, UI.frame:GetHeight())
+suite.check("the goals scroll", GoalsUI:Most() > 0 and GoalsUI.bar:IsShown(), GoalsUI:Most())
+GoalsUI:ScrollBy(100000)
+suite.check("scrolling stops at the last row", GoalsUI.bar:GetValue() == GoalsUI:Most(), GoalsUI.bar:GetValue())
+GoalsUI:ScrollBy(-100000)
+suite.check("and back at the top", GoalsUI.bar:GetValue() == 0)
+for i = 1, 20 do data["Player-1-X" .. i] = nil end
+GoalsUI.MOST_CHARACTERS = mostCharacters
+UI:SetView("bags")
+suite.check("a few goals don't scroll", GoalsUI:Most() == 0 and not GoalsUI.bar:IsShown(), GoalsUI:Most())
+
 UI:Hide()
+
+-- Forever's list of profession lines leaves Cooking and First Aid out
+-- (2026-12-03), so their ranks were never offered. They are read by their
+-- own lines.
+_G.C_TradeSkillUI.GetAllProfessionTradeSkillLines = function() return { 197 } end
+professions[129] = nil
+professions[2939] = { professionName = "Cooking", skillLevel = 0, maxSkillLevel = 0 }
+professions[185] = { professionName = "Cooking", skillLevel = 40, maxSkillLevel = 75 }
+local own = GG.Professions()
+suite.check("Cooking read by its own line", own[185] and own[185].skill == 40 and own[185].max == 75)
+suite.check("First Aid not learned stays out", own[129] == nil)
+suite.check("Tailoring from the list still there", own[197] ~= nil)
+_G.C_TradeSkillUI.GetProfessionInfoBySkillLineID = function() error("secret") end
+suite.check("a client that raises reads nothing made up", pcall(GG.Professions))
 
 for name, value in pairs(saved) do _G[name] = value end
 

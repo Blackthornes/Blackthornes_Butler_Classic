@@ -5,7 +5,7 @@
 -- Mail group for one character, through Tradeskills (its QueueMail:Fill,
 -- which its Mail panel uses too):
 --
---   _G.BlackthornesTS.Butler:FillMail(name, items, money)   -- true, or false and why
+--   _G.BlackthornesTS.Butler:FillMail(name, items, money)   -- true, or false and why; items { itemID, count, link }
 --
 -- `money` is the gold fund's top-up for that character (Logic/Funds.lua),
 -- put in the mail's gold boxes; gold alone is a mail too.
@@ -85,12 +85,21 @@ function Errands:Recipients()
             if type(row.mailCount) == "number" and row.mailCount > 0 then
                 count = math.min(count, row.mailCount)
             end
-            local item = recipient.byID[row.itemID]
+            -- Each version of an item by its link, so Fill mail takes the
+            -- one Butler said to mail ("of the Bear"), never the one kept
+            -- ("of the Monkey"); found 2026-11-28.
+            local link = type(row.link) == "string" and row.link ~= "" and row.link or nil
+            local key = row.itemID
+            local item = recipient.byID[key]
+            if item and link and item.link and item.link ~= link then
+                key = row.itemID .. "|" .. link
+                item = recipient.byID[key]
+            end
             if item then
                 item.count = item.count + count
             else
-                item = { itemID = row.itemID, count = count }
-                recipient.byID[row.itemID] = item
+                item = { itemID = row.itemID, count = count, link = link }
+                recipient.byID[key] = item
                 recipient.items[#recipient.items + 1] = item
             end
             recipient.count = recipient.count + count
@@ -98,6 +107,12 @@ function Errands:Recipients()
             -- copy left behind isn't offered again (Verdicts:UpgradesMailed).
             if row.upgrade then
                 recipient.upgrades[#recipient.upgrades + 1] = { itemID = row.itemID, count = count }
+            end
+            -- Sent to be broken there: written down once the mail goes,
+            -- so that character disenchants it (Verdicts:SentToDisenchant).
+            if row.forDisenchant then
+                recipient.disenchant = recipient.disenchant or {}
+                recipient.disenchant[#recipient.disenchant + 1] = { itemID = row.itemID, count = count }
             end
         end
     end
@@ -197,6 +212,20 @@ local function Holdings()
     return list, me
 end
 
+--- The names of your characters: Tradeskills' Holdings, else the ones
+--- Butler wrote down itself (MailFill:Holdings, names only), so the name
+--- picker works with Butler alone (2026-11-22).
+local function Names()
+    local list, me = Holdings()
+    if list then return list, me end
+    list = ns.MailFill and ns.MailFill:Holdings()
+    if not list then return nil end
+    for _, entry in ipairs(list) do
+        if entry.isCurrent == true then return list, entry end
+    end
+    return list, nil
+end
+
 --- Tradeskills' Holdings and the character playing's entry (the gold fund
 --- reads it), or nil without Tradeskills.
 function Errands:Holdings()
@@ -241,7 +270,7 @@ local function AllNames()
     local version = ns.Verdicts and ns.Verdicts.version
     if namesCache and namesVersion == version then return namesCache, myName, myNames end
     local names = {}
-    local list, me = Holdings()
+    local list, me = Names()
     myName = me and (Text(me.short) or Text(me.name)) or nil
     myNames = MyNames(list)
     local realm = me and Text(me.realm)
@@ -268,7 +297,7 @@ function Errands:NameOf(key)
     local version = ns.Verdicts and ns.Verdicts.version
     if not byKeyCache or byKeyVersion ~= version then
         byKeyCache, byKeyVersion = {}, version
-        local list, me = Holdings()
+        local list, me = Names()
         local realm = me and Text(me.realm)
         local faction = me and Text(me.faction)
         for _, entry in ipairs(list or {}) do
@@ -283,6 +312,35 @@ function Errands:NameOf(key)
         end
     end
     return byKeyCache[key]
+end
+
+--- Is this name one of the player's own characters on another realm or
+--- the other side, and none on this one? A saved mail target (the bank alt,
+--- a list's Mail to, a learned habit) can name one, and the game won't
+--- mail there (found 2026-11-28). A name that is no character of the
+--- player's (another player, typed in a list's rules) is not held back.
+--- Read with the names above, once per Verdicts.version.
+local elsewhereCache, elsewhereVersion
+function Errands:Elsewhere(name)
+    if type(name) ~= "string" then return false end
+    local folded = Fold(name:match("^(.-)%-[^%-%s]+$") or name)
+    if not folded then return false end
+    local version = ns.Verdicts and ns.Verdicts.version
+    if not elsewhereCache or elsewhereVersion ~= version then
+        elsewhereCache, elsewhereVersion = {}, version
+        local list, me = Names()
+        for _, entry in ipairs(list or {}) do
+            local here = Mine(entry) or ns.Everyone.SameSide(entry, me)
+            for _, field in ipairs({ "name", "short" }) do
+                local key = Fold(Text(type(entry) == "table" and entry[field] or nil))
+                -- A character of that name here wins over one elsewhere.
+                if key and elsewhereCache[key] ~= "here" then
+                    elsewhereCache[key] = here and "here" or "elsewhere"
+                end
+            end
+        end
+    end
+    return elsewhereCache[folded] == "elsewhere"
 end
 
 --- The name Tradeskills gives the character playing (as Always mail and
@@ -343,7 +401,7 @@ function Errands:FullName(name)
 end
 
 function Errands:Characters()
-    local list, me = Holdings()
+    local list, me = Names()
     if not list then return {} end
     local realm = me and Text(me.realm)
     local faction = me and Text(me.faction)
@@ -363,6 +421,25 @@ function Errands:Characters()
     return names
 end
 
+--- The same characters as Characters(), each with its key (the GUID
+--- Tradeskills files it under) beside its full name: { name, key }, in
+--- name order. The key is for reading notes only; mail goes by name.
+function Errands:CharacterEntries()
+    local list, me = Names()
+    if not list then return {} end
+    local out, seen = {}, {}
+    for _, entry in ipairs(list) do
+        local short = type(entry) == "table" and (Text(entry.short) or Text(entry.name))
+        if short and not Mine(entry) and not self:IsMe(short) and not seen[short]
+            and ns.Everyone.Ours(entry, me) then
+            seen[short] = true
+            out[#out + 1] = { name = short, key = Text(entry.key) }
+        end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
 --- The characters the Always mail menu offers: Characters(), and the bank
 --- alt the player typed (one on another account, say) when it isn't one of
 --- them already. Never the character playing.
@@ -376,6 +453,17 @@ function Errands:MailNames()
     names[#names + 1] = alt
     table.sort(names)
     return names
+end
+
+--- The key (GUID) Tradeskills files one of the player's characters under,
+--- by its name, or nil when it isn't one of them on this realm and side.
+--- Never the character playing.
+function Errands:KeyOf(name)
+    if type(name) ~= "string" then return nil end
+    for _, entry in ipairs(self:CharacterEntries()) do
+        if entry.key and Errands.SameName(entry.name, name) then return entry.key end
+    end
+    return nil
 end
 
 --- Tell Tradeskills whether Butler's window covers the mailbox now, so its
@@ -450,8 +538,8 @@ end
 function Errands:FillMail(to)
     if not self.mailOpen then return false, L["Open a mailbox first."] end
     if InCombat() then return false, L["Not in combat."] end
+    -- Tradeskills' filler when it is loaded, else Butler's own copy.
     local butler = Errands.Tradeskills("FillMail")
-    if not butler then return false, L["Filling mail needs Blackthornes Tradeskills."] end
     -- Ask the other addons afresh: an alt's queue may have changed since
     -- the window last asked, and the click must send what it wants now.
     ns.Verdicts:Changed(true)
@@ -469,17 +557,30 @@ function Errands:FillMail(to)
     if self:IsMe(recipient.to) then return false, L["That's the character you're on."] end
 
     local items = {}
-    for _, item in ipairs(recipient.items) do items[#items + 1] = { itemID = item.itemID, count = item.count } end
+    -- Each item's link rides along, so the filler takes that version
+    -- (Tradeskills' Butler:FillMail reads it since 2026-11-28).
+    for _, item in ipairs(recipient.items) do
+        items[#items + 1] = { itemID = item.itemID, count = item.count, link = item.link }
+    end
     Errands.FewestStacksFirst(items)
 
-    local ok, started, why, fullName = pcall(butler.FillMail, butler, recipient.to, items, recipient.money)
-    if not ok then return false, L["Tradeskills could not fill the mail."] end
+    local ok, started, why, fullName
+    if butler then
+        ok, started, why, fullName = pcall(butler.FillMail, butler, recipient.to, items, recipient.money)
+        if not ok then return false, L["Tradeskills could not fill the mail."] end
+    else
+        fullName = self:FullName(recipient.to)
+        if self:IsMe(fullName) then return false, L["That's the character you're on."] end
+        ok, started, why = pcall(ns.MailFill.Fill, ns.MailFill, fullName, items, recipient.money)
+        if not ok then started, why = false, nil end
+    end
     if started ~= true then
         return false, type(why) == "string" and L.Format("Couldn't fill it: %s.", why) or L["Couldn't fill it."]
     end
     self.filled[recipient.to] = true
     self.sending = recipient.to
     self.sendingUpgrades = recipient.upgrades
+    self.sendingDisenchant = recipient.disenchant
     self.sendingItems = items
     if recipient.money and ns.Funds then ns.Funds:Filled(recipient.to, recipient.money) end
     self:Update()
@@ -499,6 +600,8 @@ function Errands:Sent()
     self.sending = nil
     local upgrades = self.sendingUpgrades
     self.sendingUpgrades = nil
+    local toBreak = self.sendingDisenchant
+    self.sendingDisenchant = nil
     local filledItems = self.sendingItems
     self.sendingItems = nil
     local call = self.sendCall
@@ -520,6 +623,17 @@ function Errands:Sent()
                 upgrades = kept
             end
             ns.Verdicts:UpgradesMailed(was, upgrades)
+        end
+        if toBreak then
+            -- Only what was attached, no more than went.
+            local went = {}
+            for _, item in ipairs(toBreak) do
+                local sent = call and call.ids and call.ids[item.itemID]
+                local count = item.count
+                if call and call.ids then count = type(sent) == "number" and math.min(count, sent) or 0 end
+                if count > 0 then went[#went + 1] = { itemID = item.itemID, count = count } end
+            end
+            ns.Verdicts:SentToDisenchant(was, went)
         end
         if ns.Funds and ns.Funds.MailWent then ns.Funds:MailWent(was, call and call.money) end
         -- What did not fit in this mail (more than a mail's worth of
@@ -595,6 +709,7 @@ function Errands:SendFailed()
     if self.sending then self.filled[self.sending] = nil end
     self.sending = nil
     self.sendingUpgrades = nil
+    self.sendingDisenchant = nil
     self.sendCall = nil
     self:Update()
 end
@@ -666,7 +781,45 @@ function Errands:BankWants()
             clean[itemID] = math.floor(count)
         end
     end
+    -- What other characters asked this one to mail, past what the bags
+    -- hold (Logic/Restock.lua). The keep holds these back, since they
+    -- leave the character; it never holds back this character's own
+    -- crafts (the owner, 2026-11-29).
+    local restock = {}
+    for itemID, count in pairs(ns.Restock and ns.Restock:BankWants() or {}) do
+        restock[itemID] = count
+    end
+    for itemID, count in pairs(self:PastKeep(restock)) do
+        clean[itemID] = math.max(clean[itemID] or 0, count)
+    end
     return clean
+end
+
+--- What the character keeps on itself never comes out of the bank to be
+--- mailed away: each want, read while the bank is open, is cut to what the
+--- bank holds past the keep the bags don't already cover
+--- (KeepHere:Effective). Its own crafts are not cut (2026-11-29).
+function Errands:PastKeep(wants)
+    if not self.bankOpen or not (ns.KeepHere and next(wants)) then return wants end
+    local banked = {}
+    for _, bag in ipairs(Errands.BankBagIDs()) do
+        for slot = 1, NumSlots(bag) do
+            local entry = Bags.ReadSlot(bag, slot)
+            if entry and entry.itemID and wants[entry.itemID] then
+                banked[entry.itemID] = (banked[entry.itemID] or 0) + (entry.count or 1)
+            end
+        end
+    end
+    for itemID, count in pairs(wants) do
+        local keep = tonumber((ns.KeepHere:Effective(itemID))) or 0
+        if keep > 0 then
+            local stillToKeep = math.max(0, keep - Bags:Carried(itemID))
+            local spare = math.max(0, (banked[itemID] or 0) - stillToKeep)
+            local take = math.min(count, spare)
+            wants[itemID] = take > 0 and take or nil
+        end
+    end
+    return wants
 end
 
 --- Bank gear Equipment calls an upgrade to wear now (the owner asked
