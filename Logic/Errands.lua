@@ -421,6 +421,25 @@ function Errands:Characters()
     return names
 end
 
+--- The same characters as Characters(), each with its key (the GUID
+--- Tradeskills files it under) beside its full name: { name, key }, in
+--- name order. The key is for reading notes only; mail goes by name.
+function Errands:CharacterEntries()
+    local list, me = Names()
+    if not list then return {} end
+    local out, seen = {}, {}
+    for _, entry in ipairs(list) do
+        local short = type(entry) == "table" and (Text(entry.short) or Text(entry.name))
+        if short and not Mine(entry) and not self:IsMe(short) and not seen[short]
+            and ns.Everyone.Ours(entry, me) then
+            seen[short] = true
+            out[#out + 1] = { name = short, key = Text(entry.key) }
+        end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
 --- The characters the Always mail menu offers: Characters(), and the bank
 --- alt the player typed (one on another account, say) when it isn't one of
 --- them already. Never the character playing.
@@ -762,7 +781,34 @@ function Errands:BankWants()
             clean[itemID] = math.floor(count)
         end
     end
-    return clean
+    return self:PastKeep(clean)
+end
+
+--- What the character keeps on itself never leaves the bank (a player kept
+--- 3 Gold Power Cores there and one came out for a craft, 2026-11-28):
+--- each want, read while the bank is open, is cut to what the bank holds
+--- past the keep the bags don't already cover (KeepHere:Effective).
+function Errands:PastKeep(wants)
+    if not self.bankOpen or not (ns.KeepHere and next(wants)) then return wants end
+    local banked = {}
+    for _, bag in ipairs(Errands.BankBagIDs()) do
+        for slot = 1, NumSlots(bag) do
+            local entry = Bags.ReadSlot(bag, slot)
+            if entry and entry.itemID and wants[entry.itemID] then
+                banked[entry.itemID] = (banked[entry.itemID] or 0) + (entry.count or 1)
+            end
+        end
+    end
+    for itemID, count in pairs(wants) do
+        local keep = tonumber((ns.KeepHere:Effective(itemID))) or 0
+        if keep > 0 then
+            local stillToKeep = math.max(0, keep - Bags:Carried(itemID))
+            local spare = math.max(0, (banked[itemID] or 0) - stillToKeep)
+            local take = math.min(count, spare)
+            wants[itemID] = take > 0 and take or nil
+        end
+    end
+    return wants
 end
 
 --- Bank gear Equipment calls an upgrade to wear now (the owner asked
