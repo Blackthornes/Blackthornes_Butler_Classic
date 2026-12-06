@@ -1960,7 +1960,7 @@ function Verdicts:Groups()
                 keptUpgrade = verdict == "keep" and extra and extra.wear ~= nil or nil,
                 bought = extra and extra.bought,
                 craft = extra and extra.craft, wait = extra and extra.wait,
-                name = Items.NameFromLink(entry.link) or L.Format("item %s", tostring(entry.itemID)),
+                name = Items:Name(entry.link, entry.itemID) or L.Format("item %s", tostring(entry.itemID)),
                 count = 0, slots = {},
             }
             rowsByKey[key] = row
