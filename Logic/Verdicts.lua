@@ -844,10 +844,12 @@ function STEPS.disenchanter(self, c)
 end
 
 -- A habit of mailing it to one of the player's characters: soulbound
--- can't go, and never to the character playing.
+-- can't go, and never to the character playing or one on another realm
+-- or side.
 function STEPS.mailHabit(self, c)
     local learned, learnedTo = Learned(c)
-    if learned == "mail" and not c.entry.bound and not self:IsMe(learnedTo) then
+    if learned == "mail" and not c.entry.bound and not self:IsMe(learnedTo)
+        and not self:Elsewhere(learnedTo) then
         local unit = Unit(c)
         if Short(c.entry) then
             return "keep", L.Format("You usually mail this to %s, waiting for a full stack", learnedTo),
@@ -902,15 +904,17 @@ function STEPS.best(self, c)
     return verdict, reason, worth, true, extra
 end
 
--- What no rule may do, whatever order they are in: mail soulbound or to
--- the character playing, sell what no vendor buys, or let go of gear
--- Equipment says to wear now (the two lists that ask about it themselves
--- already said Look at it).
+-- What no rule may do, whatever order they are in: mail soulbound, to
+-- the character playing or to one on another realm or side, sell what no
+-- vendor buys, or let go of gear Equipment says to wear now (the two
+-- lists that ask about it themselves already said Look at it).
 local LETS_GO = { sell = true, auction = true, disenchant = true, mail = true }
 local function Allowed(self, c, id, verdict, extra)
     if verdict == "mail" then
         if c.entry.bound then return false end
         if type(extra) == "table" and self:IsMe(extra.to) then return false end
+        -- Nor to one of the player's characters on another realm or side.
+        if type(extra) == "table" and self:Elsewhere(extra.to) then return false end
     end
     if verdict == "sell" and (c.entry.noValue or Unit(c) == 0) then return false end
     if LETS_GO[verdict] and id ~= "mailList" and id ~= "sellList" and not c.pastWear then
@@ -1156,6 +1160,14 @@ function Verdicts:IsMe(name)
     if type(name) ~= "string" or name == "" then return false end
     local errands = ns.Errands
     return errands ~= nil and errands.IsMe ~= nil and errands:IsMe(name) == true
+end
+
+--- Is this name one of the player's own characters on another realm or
+--- side (Errands:Elsewhere)? A mail rule never sends there.
+function Verdicts:Elsewhere(name)
+    if type(name) ~= "string" or name == "" then return false end
+    local errands = ns.Errands
+    return errands ~= nil and errands.Elsewhere ~= nil and errands:Elsewhere(name) == true
 end
 
 function Verdicts:Playing()

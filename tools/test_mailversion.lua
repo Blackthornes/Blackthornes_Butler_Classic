@@ -7,8 +7,11 @@ local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("mailversion")
 
 local ns = env.Load()
-local monkey = { bag = 0, slot = 1, id = 7000, name = "Boots of the Monkey", quality = 2, price = 90 }
-local bear = { bag = 0, slot = 2, id = 7000, name = "Boots of the Bear", quality = 2, price = 90 }
+-- Forever's links: the suffix is a bonus ID.
+local monkey = { bag = 0, slot = 1, id = 15012, name = "Boots of the Monkey", quality = 2, price = 90,
+    link = "|cff1eff00|Hitem:15012::::::::18:1485:::1:12722|h[Boots of the Monkey]|h|r" }
+local bear = { bag = 0, slot = 2, id = 15012, name = "Boots of the Bear", quality = 2, price = 90,
+    link = "|cff1eff00|Hitem:15012::::::::18:1485:::1:12731|h[Boots of the Bear]|h|r" }
 local fake = env.FakeBags({ monkey, bear })
 _G.BlackthornesTS = nil
 
@@ -31,7 +34,7 @@ local bearLink, monkeyLink = LinkOf(bear), LinkOf(monkey)
 local realGroup = ns.Verdicts.Group
 ns.Verdicts.Group = function(self, key)
     if key ~= "mail" then return realGroup(self, key) end
-    return { rows = { { itemID = 7000, link = bearLink, count = 1, mailTo = "Bob Stone" } } }
+    return { rows = { { itemID = 15012, link = bearLink, count = 1, mailTo = "Bob Stone" } } }
 end
 local recipients = Errands:Recipients()
 local item = recipients[1] and recipients[1].items[1]
@@ -72,7 +75,7 @@ local function Names()
     return table.concat(names, ", ")
 end
 
-local ok, why = MailFill:Fill("Bob Stone", { { itemID = 7000, count = 1, link = bearLink } })
+local ok, why = MailFill:Fill("Bob Stone", { { itemID = 15012, count = 1, link = bearLink } })
 suite.check("it starts", ok == true, why)
 suite.check("the Bear goes in the mail", Names() == "Boots of the Bear", Names())
 suite.check("the Monkey stays in the bag", fake.bags[0][1] == monkey)
@@ -80,14 +83,14 @@ suite.check("the Monkey stays in the bag", fake.bags[0][1] == monkey)
 -- With no link, any version may go, as before.
 mail = {}
 fake.Put(bear)
-suite.check("an item with no link still goes", #MailFill:PlanStacks(7000, 1, {}) == 1)
+suite.check("an item with no link still goes", #MailFill:PlanStacks(15012, 1, {}) == 1)
 
 -- A link the bags no longer hold.
-local stale = "|cffffffff|Hitem:7000:1::::::::|h[Boots of the Bear]|h|r"
+local stale = "|cff1eff00|Hitem:15012::::::::19:1485:::1:12731|h[Boots of the Bear]|h|r"
 suite.check("a stale link with two versions in the bags takes neither",
-    #MailFill:PlanStacks(7000, 1, {}, stale) == 0)
+    #MailFill:PlanStacks(15012, 1, {}, stale) == 0)
 fake.bags[0][1] = nil
-local steps = MailFill:PlanStacks(7000, 1, {}, stale)
+local steps = MailFill:PlanStacks(15012, 1, {}, stale)
 suite.check("a stale link with only one version there takes it",
     #steps == 1 and steps[1].slot == 2, #steps)
 

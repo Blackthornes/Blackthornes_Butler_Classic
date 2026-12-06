@@ -5,7 +5,7 @@
 -- Mail group for one character, through Tradeskills (its QueueMail:Fill,
 -- which its Mail panel uses too):
 --
---   _G.BlackthornesTS.Butler:FillMail(name, items, money)   -- true, or false and why
+--   _G.BlackthornesTS.Butler:FillMail(name, items, money)   -- true, or false and why; items { itemID, count, link }
 --
 -- `money` is the gold fund's top-up for that character (Logic/Funds.lua),
 -- put in the mail's gold boxes; gold alone is a mail too.
@@ -306,6 +306,35 @@ function Errands:NameOf(key)
         end
     end
     return byKeyCache[key]
+end
+
+--- Is this name one of the player's own characters on another realm or
+--- the other side, and none on this one? A saved mail target (the bank alt,
+--- a list's Mail to, a learned habit) can name one, and the game won't
+--- mail there (found 2026-11-28). A name that is no character of the
+--- player's (another player, typed in a list's rules) is not held back.
+--- Read with the names above, once per Verdicts.version.
+local elsewhereCache, elsewhereVersion
+function Errands:Elsewhere(name)
+    if type(name) ~= "string" then return false end
+    local folded = Fold(name:match("^(.-)%-[^%-%s]+$") or name)
+    if not folded then return false end
+    local version = ns.Verdicts and ns.Verdicts.version
+    if not elsewhereCache or elsewhereVersion ~= version then
+        elsewhereCache, elsewhereVersion = {}, version
+        local list, me = Names()
+        for _, entry in ipairs(list or {}) do
+            local here = Mine(entry) or ns.Everyone.SameSide(entry, me)
+            for _, field in ipairs({ "name", "short" }) do
+                local key = Fold(Text(type(entry) == "table" and entry[field] or nil))
+                -- A character of that name here wins over one elsewhere.
+                if key and elsewhereCache[key] ~= "here" then
+                    elsewhereCache[key] = here and "here" or "elsewhere"
+                end
+            end
+        end
+    end
+    return elsewhereCache[folded] == "elsewhere"
 end
 
 --- The name Tradeskills gives the character playing (as Always mail and
