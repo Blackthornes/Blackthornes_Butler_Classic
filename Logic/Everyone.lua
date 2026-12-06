@@ -100,6 +100,19 @@ function Everyone.IsFriend(name)
     return ok and friend == true
 end
 
+--- Is a Holdings() entry on the realm and side of the character playing
+--- (`me`)? The character playing always is; a realm or side not given, on
+--- either, is not held against it.
+function Everyone.SameSide(entry, me)
+    if type(entry) ~= "table" then return false end
+    if entry.isCurrent == true or entry.playing == true then return true end
+    local realm = type(me) == "table" and Text(me.realm)
+    local faction = type(me) == "table" and Text(me.faction)
+    if realm and Text(entry.realm) and Text(entry.realm) ~= realm then return false end
+    if faction and Text(entry.faction) and Text(entry.faction) ~= faction then return false end
+    return true
+end
+
 --- Is a Holdings() entry one of the player's own characters on this realm
 --- and side? A character on another realm or side, or one a friend's
 --- account shared (its `linked` name is under Tradeskills' Friends), is
@@ -107,12 +120,8 @@ end
 --- 2026-10-26). `me` is the character playing's entry; without one, or
 --- without a realm or side on either, that part is not checked.
 function Everyone.Ours(entry, me)
-    if type(entry) ~= "table" then return false end
+    if not Everyone.SameSide(entry, me) then return false end
     if entry.isCurrent == true then return true end
-    local realm = type(me) == "table" and Text(me.realm)
-    local faction = type(me) == "table" and Text(me.faction)
-    if realm and Text(entry.realm) and Text(entry.realm) ~= realm then return false end
-    if faction and Text(entry.faction) and Text(entry.faction) ~= faction then return false end
     local linked = Text(entry.linked)
     if linked and Everyone.IsFriend(linked) then return false end
     return true

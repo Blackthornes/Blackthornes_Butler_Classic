@@ -188,6 +188,8 @@ function UI:Build()
         updateRow = function(row, data) UI.UpdateRow(row, data) end,
         fitRow = function(row) return UI.RowHeight(row) end,
         onClick = function(data, button) UI:Clicked(data, button) end,
+        -- Shift-click links a row's item in chat, Ctrl-click tries it on.
+        itemOf = function(data) return UI.ItemOfRow(data) end,
         onEnter = function(row, data) UI:Enter(row, data) end,
         onLeave = function() GameTooltip:Hide() end,
         -- The buttons on group lines (Sell, Disenchant, Bank, Log out)
@@ -1060,6 +1062,23 @@ UI.AMMO_BEST = {
     gun = L["The best ammo this vendor has for your gun at your level."],
 }
 
+--- The item a row is about, when it is one: itemID, link. Shift-click
+--- with the chat box open links it, Ctrl-click tries it on
+--- (Widgets.ItemClick); every other click is the row's.
+function UI.ItemOfRow(data)
+    if type(data) ~= "table" then return nil end
+    local kind = data.type
+    if kind == nil then return tonumber(data.itemID), type(data.link) == "string" and data.link or nil end
+    if (kind == "everyone" or kind == "holder" or kind == "questbuy") and type(data.item) == "table" then
+        return tonumber(data.item.itemID)
+    end
+    if kind == "ammo" and type(data.offer) == "table" and type(data.offer.ammo) == "table" then
+        return tonumber(data.offer.ammo.itemID)
+    end
+    if kind == "wishlist" and type(data.entry) == "table" then return tonumber(data.entry.itemID) end
+    return nil
+end
+
 function UI:Clicked(data, button)
     if data.type == "everyone" or data.type == "holder" then
         local itemID = data.item.itemID
@@ -1620,12 +1639,13 @@ function UI:BuildMenu()
 
     -- Gone once the mouse has been off it for a moment, as the game's menus
     -- go. Only runs while the menu is up.
+    -- Made once, not every frame the menu is up.
+    local function Typing(box)
+        return box and box:IsShown() and box.editBox.HasFocus and box.editBox:HasFocus()
+    end
     menu:SetScript("OnUpdate", function(frame, elapsed)
         local ok, over = pcall(frame.IsMouseOver, frame)
         -- Never while the player types a number in it.
-        local function Typing(box)
-            return box and box:IsShown() and box.editBox.HasFocus and box.editBox:HasFocus()
-        end
         local typing = Typing(frame.keepBox) or Typing(frame.mailBox)
         frame.away = ((ok and over) or typing) and 0 or (frame.away or 0) + (elapsed or 0)
         if frame.away > 1.5 then UI:HideMenu() end
@@ -1753,10 +1773,9 @@ function UI:ShowMenu(data, stay)
     menu.disenchant:SetPoint("TOPLEFT", menu.bank, "BOTTOMLEFT", 0, 0)
     local above = canBreak and menu.disenchant or menu.bank
 
-    -- Mail needs Tradeskills to know the player's characters, and gear
-    -- bound to this one can't be mailed at all.
-    local canMail = choice == "mail" or (not data.bound
-        and (#ns.Errands:MailNames() > 0 or ns.Errands.Tradeskills("FillMail") ~= nil))
+    -- Gear bound to this one can't be mailed at all. Butler fills the mail
+    -- itself when Tradeskills is off, so anything else can be.
+    local canMail = choice == "mail" or not data.bound
     menu.mail:SetShown(canMail)
 
     -- Marked or unmarked through Tradeskills, so only with it loaded.
@@ -2161,16 +2180,17 @@ end
 
 --- The gold goals under the list: the window keeps its size (every tab
 --- is one size, the owner 2026-11-01), so the list gives up their height
---- and scrolls.
+--- and scrolls, down to LIST_MIN; past that the goals scroll in their panel.
+local LIST_MIN = 160
+
 function UI:PlaceGoals()
     local goalsUI = ns.GoldGoalsUI
     if not (goalsUI and goalsUI.panel) then return end
-    local ok, height = pcall(goalsUI.Draw, goalsUI, self.view)
+    local list = HEIGHT - HEADER - FOOT - PADDING
+    local panelMax = math.max(0, list - LIST_MIN) - 6
+    local ok, height = pcall(goalsUI.Draw, goalsUI, self.view, panelMax)
+    if not ok then goalsUI.panel:Hide(); ns.Debug("gold goals:", tostring(height)) end
     height = ok and height or 0
-    if not ok then
-        goalsUI.panel:Hide()
-        ns.Debug("gold goals:", tostring(height))
-    end
     local extra = height > 0 and height + 6 or 0
     if extra == self.goalsExtra then return end
     self.goalsExtra = extra
@@ -2880,6 +2900,12 @@ end
 function UI:Hide()
     if self.frame then self.frame:Hide() end
 end
+
+-- The window's key, under Options, Keybindings, AddOns (Bindings.xml).
+-- No key is set for the player. It does what /bbutler on its own does, so
+-- with the one window on it opens or closes this addon's tab.
+_G.BINDING_HEADER_BLACKTHORNESBUTLER = L["Blackthornes Butler"]
+_G.BINDING_NAME_BLACKTHORNESBUTLER_TOGGLE = L["Open or close the window"]
 
 function UI:Toggle()
     -- Any tab up, Settings too, closes the whole window.

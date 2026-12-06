@@ -192,7 +192,7 @@ function env.FakeBags(items)
     for _, item in ipairs(items or {}) do fake.Put(item) end
 
     local function Link(item)
-        return ("|cffffffff|Hitem:%d::::::::|h[%s]|h|r"):format(item.id, item.name)
+        return item.link or ("|cffffffff|Hitem:%d::::::::|h[%s]|h|r"):format(item.id, item.name)
     end
 
     _G.NUM_BAG_SLOTS = 4
