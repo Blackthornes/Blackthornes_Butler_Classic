@@ -2161,16 +2161,17 @@ end
 
 --- The gold goals under the list: the window keeps its size (every tab
 --- is one size, the owner 2026-11-01), so the list gives up their height
---- and scrolls.
+--- and scrolls, down to LIST_MIN; past that the goals scroll in their panel.
+local LIST_MIN = 160
+
 function UI:PlaceGoals()
     local goalsUI = ns.GoldGoalsUI
     if not (goalsUI and goalsUI.panel) then return end
-    local ok, height = pcall(goalsUI.Draw, goalsUI, self.view)
+    local list = HEIGHT - HEADER - FOOT - PADDING
+    local panelMax = math.max(0, list - LIST_MIN) - 6
+    local ok, height = pcall(goalsUI.Draw, goalsUI, self.view, panelMax)
+    if not ok then goalsUI.panel:Hide(); ns.Debug("gold goals:", tostring(height)) end
     height = ok and height or 0
-    if not ok then
-        goalsUI.panel:Hide()
-        ns.Debug("gold goals:", tostring(height))
-    end
     local extra = height > 0 and height + 6 or 0
     if extra == self.goalsExtra then return end
     self.goalsExtra = extra
