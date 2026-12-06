@@ -1570,6 +1570,33 @@ function SettingsUI:BuildPages()
     end, true)
     controls.arrowRoute:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- More ways for the arrow's trips (Logic/Travel.lua), each on unless
+    -- unticked.
+    local teleportsRow = pages:Row("gold", 1, L["Use Teleports:"],
+        L["Trips can start with a Mage or Druid teleport you know."])
+    controls.arrowTeleports = Widgets.CreateCheckbox(teleportsRow, L["On"], function(checked)
+        if ns.Travel and ns.Travel.SetTeleports then ns.Travel:SetTeleports(checked) end
+    end, true)
+    controls.arrowTeleports:SetPoint("TOPLEFT", CONTROL_X, -2)
+    local dangerRow = pages:Row("gold", 1, L["Walk Around Danger:"],
+        L["Walks go around zones far above your level and the other side's towns."])
+    controls.arrowDanger = Widgets.CreateCheckbox(dangerRow, L["On"], function(checked)
+        if ns.Travel and ns.Travel.SetDanger then ns.Travel:SetDanger(checked) end
+    end, true)
+    controls.arrowDanger:SetPoint("TOPLEFT", CONTROL_X, -2)
+    local trailRow = pages:Row("gold", 1, L["Trail on Minimap:"],
+        L["Gold dots on the minimap show the walk ahead."])
+    controls.arrowTrail = Widgets.CreateCheckbox(trailRow, L["On"], function(checked)
+        if ns.Travel and ns.Travel.SetTrail then ns.Travel:SetTrail(checked) end
+    end, true)
+    controls.arrowTrail:SetPoint("TOPLEFT", CONTROL_X, -2)
+    local corpseRow = pages:Row("gold", 1, L["Lead Me to My Body:"],
+        L["When you die, the arrow points to your body."])
+    controls.arrowCorpse = Widgets.CreateCheckbox(corpseRow, L["On"], function(checked)
+        if ns.Travel and ns.Travel.SetCorpse then ns.Travel:SetCorpse(checked) end
+    end, true)
+    controls.arrowCorpse:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- Gold goals at the bottom of the window (Logic/GoldGoals.lua, the
     -- owner said build it 2026-10-13).
     pages:Section("gold", 1, L["GOLD GOALS"])
@@ -1856,6 +1883,10 @@ function SettingsUI:Refresh()
     controls.learn:SetChecked(ns.db.learn ~= false)
     controls.classTraining:SetChecked(ns.ClassTraining:IsOn())
     controls.arrowRoute:SetChecked(ns.db.arrowRoute ~= false)
+    controls.arrowTeleports:SetChecked(ns.db.arrowTeleports ~= false)
+    controls.arrowDanger:SetChecked(ns.db.arrowDanger ~= false)
+    controls.arrowTrail:SetChecked(ns.db.arrowTrail ~= false)
+    controls.arrowCorpse:SetChecked(ns.db.arrowCorpse ~= false)
     controls.useTomTom:SetChecked(ns.db.useTomTom ~= false)
     controls.goldGoals:SetChecked(ns.GoldGoals:IsOn())
     controls.skillUp:SetChecked(ns.SkillUp:IsOn())
@@ -2090,6 +2121,14 @@ if ns.SharedChoices then
             if ns.TomTom then ns.TomTom:SetOn(value and true or false) end
         elseif choice == "arrowRoute" then
             if ns.Travel then ns.Travel:SetOn(value and true or false) end
+        elseif choice == "arrowTeleports" then
+            if ns.Travel and ns.Travel.SetTeleports then ns.Travel:SetTeleports(value and true or false) end
+        elseif choice == "arrowDanger" then
+            if ns.Travel and ns.Travel.SetDanger then ns.Travel:SetDanger(value and true or false) end
+        elseif choice == "arrowTrail" then
+            if ns.Travel and ns.Travel.SetTrail then ns.Travel:SetTrail(value and true or false) end
+        elseif choice == "arrowCorpse" then
+            if ns.Travel and ns.Travel.SetCorpse then ns.Travel:SetCorpse(value and true or false) end
         elseif choice == "muteSounds" then
             ns.db.muteSounds = value and true or false
             ns.db.muteSoundsAt = ns.SharedChoices.board.mute.at

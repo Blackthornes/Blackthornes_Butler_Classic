@@ -110,6 +110,86 @@ do
         suite.check("turned off: the dial again", ArrowUI.frame:IsShown() and Count() == 0)
         TomTom:SetOn(true)
     end
+    -- The player takes our waypoint off TomTom far from the place (its
+    -- arrow's Remove): the arrow is forgotten, not the dial brought back
+    -- (a player clicked Show the Way and could not make it go away,
+    -- 2026-11-29).
+    local valid = true
+    _G.TomTom.IsValidWaypoint = function() return valid end
+    clock = clock + 5
+    ArrowUI:Draw(true)
+    suite.check("TomTom still has it: the dial stays hidden", not ArrowUI.frame:IsShown() and Arrow.IsOn())
+    valid = false
+    points = {}
+    clock = clock + 5
+    ArrowUI:Draw(true)
+    suite.check("removed from TomTom far away: the arrow is forgotten", not Arrow.IsOn())
+    suite.check("and the dial does not come back", not ArrowUI.frame:IsShown())
+    suite.check("and no new waypoint is added", Count() == 0)
+    -- Taken off by TomTom on arrival: you're there, so the arrow is done.
+    -- Before, the dial popped up in its place (it kept coming back,
+    -- 2026-11-30).
+    valid = true
+    Arrow:Aim({ name = "Mage trainer", zone = "Elwynn Forest", map = 37, x = 0.55, y = 0.50 })
+    clock = clock + 5
+    ArrowUI:Draw(true)
+    where.x = 0.549
+    valid = false
+    points = {}
+    clock = clock + 5
+    ArrowUI:Draw(true)
+    suite.check("removed by TomTom on arrival: the arrow is done", not Arrow.IsOn())
+    suite.check("and the dial does not pop up in its place", not ArrowUI.frame:IsShown())
+    -- A stop on a trip cleared on arrival keeps the dial for the next step.
+    TomTom.uid, TomTom.key = { 37, 0.5, 0.5 }, nil
+    local stop = { mode = "point", name = "Mage trainer", yards = 8,
+        target = { map = 37, mx = 0.55, my = 0.50, zone = "Elwynn Forest" },
+        trip = { line = "Take the boat", point = { map = 37, mx = 0.5, my = 0.5 } } }
+    local taken = TomTom:Take(stop)
+    valid = false
+    local again, forgot = TomTom:Take(stop)
+    suite.check("a trip stop cleared on arrival is not forgotten", taken and not again and not forgot)
+    TomTom:Clear()
+    points = {}
+    where.x = 0.45
+    valid = true
+
+    -- Cleared from TomTom's arrow but left on its list ("Clear waypoint
+    -- from crazy arrow"): put away too, or it came back on TomTom's arrow
+    -- at the next reload or dungeon (2026-11-30).
+    local listeners = {}
+    _G.TomTom.RegisterCallback = function(owner, event, fn) listeners[event] = fn end
+    local addWaypoint = _G.TomTom.AddWaypoint
+    _G.TomTom.AddWaypoint = function(self, map, x, y, opts)
+        local uid = addWaypoint(self, map, x, y, opts)
+        if opts and opts.crazy and listeners.ArrowTargetChanged then listeners.ArrowTargetChanged("ArrowTargetChanged", uid) end
+        return uid
+    end
+    Arrow:Aim({ name = "Mage trainer", zone = "Elwynn Forest", map = 37, x = 0.55, y = 0.50 })
+    clock = clock + 5
+    ArrowUI:Draw(true)
+    suite.check("TomTom tells where its arrow points", listeners.ArrowTargetChanged ~= nil and TomTom.onArrow == true)
+    -- Another waypoint taking TomTom's arrow is not the player putting ours away.
+    listeners.ArrowTargetChanged("ArrowTargetChanged", { 1, 0.1, 0.1 })
+    clock = clock + 5
+    ArrowUI:Draw(true)
+    suite.check("another waypoint on TomTom's arrow leaves ours", Arrow.IsOn())
+    listeners.ArrowTargetChanged("ArrowTargetChanged", TomTom.uid)
+    listeners.ArrowTargetChanged("ArrowTargetChanged", nil)
+    clock = clock + 5
+    ArrowUI:Draw(true)
+    suite.check("cleared from TomTom's arrow: the arrow is forgotten", not Arrow.IsOn())
+    suite.check("and our waypoint leaves TomTom's list", Count() == 0)
+    clock = clock + 5
+    env.Fire("PLAYER_ENTERING_WORLD")
+    ArrowUI:Draw(true)
+    suite.check("and it does not come back after a loading screen", Count() == 0 and not ArrowUI.frame:IsShown())
+    _G.TomTom.AddWaypoint = addWaypoint
+    _G.TomTom.RegisterCallback = nil
+    TomTom.listening = nil
+    Arrow:Clear()
+    _G.TomTom.IsValidWaypoint = nil
+    Arrow:Aim({ name = "Mage trainer: Jennea Cannon", zone = "Elwynn Forest", map = 37, x = 0.55, y = 0.50 })
     TomTom:SetOn(false)
     _G.TomTom = nil
     TomTom.refused = nil
@@ -126,7 +206,21 @@ ArrowUI:Draw(true)
 suite.check("another addon's arrow aimed later hides this one", not ArrowUI.frame:IsShown())
 shared.wants.Farmer = nil
 ArrowUI:Refresh()
-suite.check("the other put away, this one shows", ArrowUI.frame:IsShown())
+-- It is forgotten, not brought back when the newer one goes (the owner,
+-- 2026-11-30: it kept coming back).
+suite.check("the other put away, this one does not come back", not Arrow.IsOn() and not ArrowUI.frame:IsShown())
+suite.check("and it no longer asks to show", shared.wants.Butler == nil)
+-- Saved from before, with another arrow already up (a login): it waits
+-- and shows once the other goes, since it never showed.
+ArrowUI.shown = nil
+shared.wants.Farmer = true
+shared.claims.Farmer = clock
+ns.charDB.wayArrowPlace = { name = "Mage trainer: Jennea Cannon", zone = "Elwynn Forest", map = 37, x = 0.55, y = 0.50 }
+ArrowUI:Refresh()
+suite.check("one that never showed waits behind the other", Arrow.IsOn() and not ArrowUI.frame:IsShown())
+shared.wants.Farmer = nil
+ArrowUI:Refresh()
+suite.check("and shows once the other goes", ArrowUI.frame:IsShown())
 
 -- At the trainer: opening it puts the arrow away.
 where.x = 0.551
@@ -136,6 +230,21 @@ env.Fire("TRAINER_SHOW")
 suite.check("opening the trainer there puts it away", not Arrow.IsOn())
 env.Fire("TRAINER_CLOSED")
 
+-- The trainer it points at, opened away from the saved spot: done too,
+-- or it stayed up after training and came back at every login
+-- (2026-11-30).
+where.x = 0.45
+Arrow:Aim({ name = "Mage trainer: Jennea Cannon", zone = "Elwynn Forest", map = 37, x = 0.55, y = 0.50 })
+_G.UnitName = function(unit) if unit == "npc" then return "Someone Else" end end
+env.Fire("TRAINER_SHOW")
+suite.check("another trainer far from it leaves the arrow", Arrow.IsOn())
+env.Fire("TRAINER_CLOSED")
+_G.UnitName = function(unit) if unit == "npc" then return "Jennea Cannon" end end
+env.Fire("TRAINER_SHOW")
+suite.check("its own trainer opened anywhere puts it away", not Arrow.IsOn())
+env.Fire("TRAINER_CLOSED")
+_G.UnitName = nil
+
 -- Far from it, opening another trainer leaves it.
 where.x = 0.45
 Arrow:Aim({ name = "Mage trainer", zone = "Elwynn Forest", map = 37, x = 0.55, y = 0.50 })
@@ -143,8 +252,21 @@ clock = clock + 5
 env.Fire("MERCHANT_SHOW")
 suite.check("a vendor far from it leaves the arrow", Arrow.IsOn())
 env.Fire("MERCHANT_CLOSED")
-Arrow:Clear()
+-- The close gem puts away the arrow and the gold map marker that came
+-- with it, so nothing is left behind.
+if ns.SpotMarker then
+    ns.SpotMarker:Show({ map = 37, x = 55, y = 50 }, { name = "Mage trainer", arrow = Arrow })
+    suite.check("the map marker is laid", ns.SpotMarker.current ~= nil)
+end
+ArrowUI:Close()
 suite.check("its close puts it away", not Arrow.IsOn() and shared.wants.Butler == nil)
+if ns.SpotMarker then
+    suite.check("and takes the map marker off too", ns.SpotMarker.current == nil)
+    ns.SpotMarker:Show({ map = 37, x = 55, y = 50 }, { name = "Elsewhere" })
+    Arrow:Clear()
+    suite.check("a marker laid by something else stays", ns.SpotMarker.current ~= nil)
+    ns.SpotMarker:Clear()
+end
 
 -- Drawn smaller, and a spot saved before stays where it was: kept in
 -- UIParent's units, the arrow's own (smaller) units are turned back.
