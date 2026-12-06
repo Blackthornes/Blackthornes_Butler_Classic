@@ -1875,7 +1875,7 @@ function Verdicts:Best(entry, unit, said, noBelow)
         if now and usual and now < usual * Verdicts.LOW_NOW and not anyway then
             return "wait", L.Format("Selling for about %s right now, usually about %s",
                 Items.FormatMoney(now), Items.FormatMoney(usual)), usual,
-                { wait = { short = L.Format("Usually %s, now %s", Items.FormatMoney(usual),
+                { wait = { short = L.Format("Auction usually %s, now %s", Items.FormatMoney(usual),
                     Items.FormatMoney(now)), cost = cost, now = now, usual = usual,
                     auction = auction } }
         end

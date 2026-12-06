@@ -101,6 +101,8 @@ suite.check("nothing waiting is under Sell", Find("Silk Cloth").verdict ~= "sell
 -- Why it waits, short, and Sell Anyway (the owner, 2026-11-14).
 suite.check("the row says why in a few words", silk.wait and silk.wait.short:find("now", 1, true) ~= nil,
     silk.wait and silk.wait.short)
+suite.check("and names the auction house", silk.wait and silk.wait.short:find("Auction usually", 1, true) == 1,
+    silk.wait and silk.wait.short)
 suite.check("it carries the prices for the hover", silk.wait.now == 600 and silk.wait.usual == 1000)
 suite.check("a loss says it costs more to make", gloves.wait and gloves.wait.short == "Costs more to make")
 suite.check("and carries what it costs", gloves.wait.cost == 21706)
