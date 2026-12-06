@@ -108,6 +108,12 @@ function Errands:Recipients()
             if row.upgrade then
                 recipient.upgrades[#recipient.upgrades + 1] = { itemID = row.itemID, count = count }
             end
+            -- Sent to be broken there: written down once the mail goes,
+            -- so that character disenchants it (Verdicts:SentToDisenchant).
+            if row.forDisenchant then
+                recipient.disenchant = recipient.disenchant or {}
+                recipient.disenchant[#recipient.disenchant + 1] = { itemID = row.itemID, count = count }
+            end
         end
     end
     -- The Jobs group's mail steps for this character (Logic/Jobs.lua):
@@ -430,6 +436,17 @@ function Errands:MailNames()
     return names
 end
 
+--- The key (GUID) Tradeskills files one of the player's characters under,
+--- by its name, or nil when it isn't one of them on this realm and side.
+--- Never the character playing.
+function Errands:KeyOf(name)
+    if type(name) ~= "string" then return nil end
+    for _, entry in ipairs(self:CharacterEntries()) do
+        if entry.key and Errands.SameName(entry.name, name) then return entry.key end
+    end
+    return nil
+end
+
 --- Tell Tradeskills whether Butler's window covers the mailbox now, so its
 --- mail panel steps aside or comes back. Only said when it changes.
 --- `shown` is the window's state when the caller knows it (its OnHide).
@@ -544,6 +561,7 @@ function Errands:FillMail(to)
     self.filled[recipient.to] = true
     self.sending = recipient.to
     self.sendingUpgrades = recipient.upgrades
+    self.sendingDisenchant = recipient.disenchant
     self.sendingItems = items
     if recipient.money and ns.Funds then ns.Funds:Filled(recipient.to, recipient.money) end
     self:Update()
@@ -563,6 +581,8 @@ function Errands:Sent()
     self.sending = nil
     local upgrades = self.sendingUpgrades
     self.sendingUpgrades = nil
+    local toBreak = self.sendingDisenchant
+    self.sendingDisenchant = nil
     local filledItems = self.sendingItems
     self.sendingItems = nil
     local call = self.sendCall
@@ -584,6 +604,17 @@ function Errands:Sent()
                 upgrades = kept
             end
             ns.Verdicts:UpgradesMailed(was, upgrades)
+        end
+        if toBreak then
+            -- Only what was attached, no more than went.
+            local went = {}
+            for _, item in ipairs(toBreak) do
+                local sent = call and call.ids and call.ids[item.itemID]
+                local count = item.count
+                if call and call.ids then count = type(sent) == "number" and math.min(count, sent) or 0 end
+                if count > 0 then went[#went + 1] = { itemID = item.itemID, count = count } end
+            end
+            ns.Verdicts:SentToDisenchant(was, went)
         end
         if ns.Funds and ns.Funds.MailWent then ns.Funds:MailWent(was, call and call.money) end
         -- What did not fit in this mail (more than a mail's worth of
@@ -659,6 +690,7 @@ function Errands:SendFailed()
     if self.sending then self.filled[self.sending] = nil end
     self.sending = nil
     self.sendingUpgrades = nil
+    self.sendingDisenchant = nil
     self.sendCall = nil
     self:Update()
 end

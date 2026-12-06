@@ -48,6 +48,8 @@
 --   8c. Tradeskills: gear its Mail page sends to
 --      the disenchanter typed in its Settings,
 --      when breaking it pays as much as selling   Mail to the disenchanter
+--      ... on the character a mail Butler filled
+--      sent it to, to be broken there             Disenchant
 --   8d. Learned: the player mails it to one of
 --      their characters by hand                    Mail
 --   9. Its price has not loaded yet                Look at it
@@ -780,7 +782,7 @@ function STEPS.disenchantList(self, c)
     local enchanter = not entry.bound and String(ts, "enchanter") or nil
     if enchanter and not self:IsMe(enchanter) then
         return "mail", L.Format("On your Always disenchant list: mail to %s", enchanter), value, unit ~= nil,
-            { to = enchanter }
+            { to = enchanter, forDisenchant = true }
     end
     return "look", L["On your Always disenchant list, but none of your characters can break it yet"],
         unit, unit ~= nil
@@ -839,6 +841,11 @@ function STEPS.greensHere(self, c)
 end
 
 function STEPS.disenchanter(self, c)
+    -- Mailed here to be broken: the character that sent it already
+    -- weighed it, so it is broken here, never sent on (a player's report,
+    -- 2026-12-04: the bank alt rule mailed it on from the disenchanter).
+    local verdict, reason, worth = self:SentHere(c.entry, Said(c))
+    if verdict then return FromSister(c, verdict, reason, worth) end
     if not BreakIt(c) then return nil end
     return FromSister(c, self:ForDisenchanter(c.entry, Said(c)))
 end
@@ -1482,6 +1489,106 @@ function Verdicts:UpgradesMailed(to, items)
     self:Changed()
 end
 
+-- Sent to be broken (a player's report, 2026-12-04): a mail Butler filled
+-- for the disenchanter or enchanter (Always disenchant, Your Disenchanter,
+-- or the best price being a disenchant) is written down once it goes, so
+-- on that character it is broken rather than sent on to the bank alt.
+-- Saved account wide, never renamed: sentToDisenchant[GUID][itemID] =
+-- { count, at, held }, by the GUID of the character it went to (never a
+-- name). `held` is how many that character last carried: each one fewer
+-- (broken, sold, mailed or banked) takes one off the count. A note is
+-- read for 30 days, as unclaimed mail goes back by then.
+
+local function SentNotes(make)
+    local all = ns.db and ns.db.sentToDisenchant
+    if type(all) ~= "table" then
+        if not (make and ns.db) then return nil end
+        all = {}
+        ns.db.sentToDisenchant = all
+    end
+    return all
+end
+
+local function PlayerGUID()
+    return ns.KeepHere and ns.KeepHere.PlayerGUID and ns.KeepHere.PlayerGUID() or nil
+end
+
+local function Fresh(note)
+    return type(note) == "table" and (tonumber(note.count) or 0) > 0
+        and type(note.at) == "number" and (time() - note.at) < Verdicts.MAILED_KEEP
+end
+
+--- A mail Butler filled went to `to`: write down what in it went to be
+--- broken there. Nothing when `to` has no GUID Butler knows.
+function Verdicts:SentToDisenchant(to, items)
+    if type(items) ~= "table" or #items == 0 then return end
+    local key = ns.Errands and ns.Errands.KeyOf and ns.Errands:KeyOf(to)
+    if type(key) ~= "string" or key == "" then return end
+    local all = SentNotes(true)
+    if not all then return end
+    all[key] = type(all[key]) == "table" and all[key] or {}
+    local notes = all[key]
+    for _, item in ipairs(items) do
+        local count = tonumber(item.count) or 0
+        if item.itemID and count > 0 then
+            local note = notes[item.itemID]
+            if Fresh(note) then count = count + note.count end
+            notes[item.itemID] = { count = count, at = time(), held = Fresh(note) and note.held or nil }
+        end
+    end
+    self:Changed()
+end
+
+--- The character playing's notes, or nil when the client won't say who
+--- that is.
+local function MyNotes()
+    local guid = PlayerGUID()
+    local all = guid and SentNotes()
+    return all and type(all[guid]) == "table" and all[guid] or nil
+end
+
+--- Take off what the character playing no longer carries. Called as the
+--- bags change; true when a note changed.
+function Verdicts:SettleSent()
+    local notes = MyNotes()
+    if not notes then return false end
+    local changed = false
+    for itemID, note in pairs(notes) do
+        if not Fresh(note) then
+            notes[itemID] = nil
+            changed = true
+        else
+            local carried = ns.Bags:Carried(itemID)
+            local held = tonumber(note.held)
+            if held and carried < held then
+                note.count = note.count - (held - carried)
+                changed = true
+            end
+            if note.held ~= carried then note.held = carried end
+            if note.count <= 0 then notes[itemID] = nil end
+        end
+    end
+    return changed
+end
+
+--- How many of `itemID` were mailed to the character playing to be broken.
+function Verdicts:SentHereCount(itemID)
+    local notes = MyNotes()
+    local note = notes and notes[itemID]
+    return Fresh(note) and note.count or 0
+end
+
+--- On the character it was mailed to, to be broken: Disenchant when this
+--- character can. Returns verdict, reason and worth, or nil.
+function Verdicts:SentHere(entry, said)
+    if not entry or self:SentHereCount(entry.itemID) <= 0 then return nil end
+    local ts = said.ts
+    if not Sisters.True(ts, "canDisenchant") then return nil end
+    local value = Sisters.Number(ts, "disenchant")
+    return "disenchant", value and L.Format("Disenchant, about %s", Items.FormatMoney(value))
+        or L["Disenchant"], value
+end
+
 --- Step 8b: bought on the auction house to disenchant (Tradeskills' mark,
 --- a player's purchase after a search from its Disenchanting tab, or marked
 --- by hand). Disenchant it whatever else it would fetch; mail it to the
@@ -1635,7 +1742,7 @@ function Verdicts:ForDisenchanter(entry, said)
     local value = Number(ts, "disenchant")
     local reason = value and L.Format("For your disenchanter: mail to %s, about %s", to, Items.FormatMoney(value))
         or L.Format("For your disenchanter: mail to %s", to)
-    return "mail", reason, value, { to = to }
+    return "mail", reason, value, { to = to, forDisenchant = true }
 end
 
 --------------------------------------------------------------------------------
@@ -1745,7 +1852,7 @@ function Verdicts:Best(entry, unit, said, noBelow)
             return "disenchant", L.Format("Disenchant, about %s", Items.FormatMoney(disenchant)), disenchant
         end
         return "mail", L.Format("Mail to %s to disenchant, about %s", enchanter, Items.FormatMoney(disenchant)),
-            disenchant, { to = enchanter }
+            disenchant, { to = enchanter, forDisenchant = true }
     end
 
     if best == "auction" then
@@ -1929,6 +2036,9 @@ function Verdicts:Groups()
         return cache.groups
     end
 
+    -- What was sent here to be broken and has left the bags since.
+    if self:SettleSent() then self.version = self.version + 1 end
+
     local byVerdict, rowsByKey = {}, {}
     for _, verdict in ipairs(self.ORDER) do
         byVerdict[verdict] = { verdict = verdict, label = self.LABELS[verdict], rows = {}, count = 0, worth = 0 }
@@ -2026,6 +2136,7 @@ function Verdicts:Groups()
                 mailTo = extra and extra.to, mailCount = extra and extra.count,
                 upgrade = extra and extra.upgrade or nil,
                 keptUpgrade = verdict == "keep" and extra and extra.wear ~= nil or nil,
+                forDisenchant = extra and extra.forDisenchant or nil,
                 bought = extra and extra.bought,
                 craft = extra and extra.craft, wait = extra and extra.wait,
                 name = Items:Name(entry.link, entry.itemID) or L.Format("item %s", tostring(entry.itemID)),
@@ -2141,6 +2252,8 @@ end
 
 --- The bags changed (Bags.version moved).
 function Verdicts:BagsChanged()
+    -- What was sent here to be broken and has left the bags since.
+    if self:SettleSent() then self.version = self.version + 1 end
     self:Redraw(true)
 end
 
