@@ -142,6 +142,39 @@ env.chat = {}
 MailFill.Done(0, 1)
 suite.check("and chat says to free a bag slot", (env.chat[1] or ""):find("Free one bag slot", 1, true) ~= nil, env.chat[1])
 
+-- Mailing with a controller (a player's report, 2026-12-05): the Send Mail
+-- tab's handler hands the controller's focus over, and run from our code it
+-- broke jump and interact once the mailbox closed. The fake marks the focus
+-- as ours whenever our code runs it in controller mode.
+local controller, sendShown, clicks, focusOurs = false, false, 0, false
+_G.InputUtil = { IsGamepadUIEnabled = function() return controller end }
+_G.MailFrameTab2 = {}
+_G.SendMailFrame = { IsShown = function() return sendShown end }
+_G.MailFrameTab_OnClick = function(_, tabID)
+    clicks = clicks + 1
+    sendShown = tabID == 2
+    if controller then focusOurs = true end
+end
+local function Pad(isController, onSendTab)
+    controller, sendShown, clicks, focusOurs = isController, onSendTab, 0, false
+    MailFill.filling = nil
+end
+Pad(true, true)
+ok = MailFill:Fill("Bob Stone", {}, nil, function() end)
+suite.check("controller on the Send Mail tab: fills, the tab is not clicked", ok == true and clicks == 0)
+suite.check("controller on the Send Mail tab: the controller bar keeps working", focusOurs == false)
+Pad(true, false)
+ok, why = MailFill:Fill("Bob Stone", {}, nil, function() end)
+suite.check("controller on the Inbox: says to open the Send Mail tab", ok == false and why == "open the Send Mail tab first", why)
+suite.check("controller on the Inbox: the controller bar keeps working", clicks == 0 and focusOurs == false)
+Pad(false, false)
+ok = MailFill:Fill("Bob Stone", {}, nil, function() end)
+suite.check("mouse on the Inbox: the Send Mail tab opens as before", ok == true and clicks == 1 and sendShown)
+Pad(false, true)
+ok = MailFill:Fill("Bob Stone", {}, nil, function() end)
+suite.check("mouse on the Send Mail tab: no click", ok == true and clicks == 0)
+_G.InputUtil, _G.MailFrameTab2, _G.MailFrameTab_OnClick = nil, nil, nil
+
 _G.SendMailFrame, _G.SendMailNameEditBox, _G.SendMailSubjectEditBox, _G.SendMailMoney = nil, nil, nil, nil
 _G.UnitGUID, _G.UnitFullName, _G.GetRealmName, _G.UnitFactionGroup = nil, nil, nil, nil
 _G.CursorHasItem, _G.ClearCursor, _G.GetSendMailItem, _G.ClickSendMailItemButton = nil, nil, nil, nil

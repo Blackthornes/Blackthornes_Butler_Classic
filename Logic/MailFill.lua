@@ -418,6 +418,39 @@ function MailFill.Done(attached, leftOver)
     end
 end
 
+--- Is the game's controller mode on? Read inside a pcall.
+function MailFill.GamepadUIOn()
+    local on = Global("InputUtil.IsGamepadUIEnabled")
+    if not on then return false end
+    local ok, yes = pcall(on)
+    return ok and yes and true or false
+end
+
+--- Make sure the Send Mail tab is the one showing.
+--
+-- With a controller, the tab's own click handler also hands the controller's
+-- window focus to the mail. Run from our code, that left the game's
+-- controller bar unable to call SetPreferredGamepadInteractTarget once the
+-- mailbox closed: jump and interact stopped until a /reload (a player's
+-- report, 2026-12-05). So the tab is never clicked when it already shows,
+-- and never at all with a controller: the player opens it and tries again.
+-- @return true, or false and why
+function MailFill.OpenSendTab()
+    local send = _G.SendMailFrame
+    if send and send.IsShown then
+        local ok, shown = pcall(send.IsShown, send)
+        if ok and shown then return true end
+    end
+    if MailFill.GamepadUIOn() then return false, L["open the Send Mail tab first"] end
+    local tab = _G.MailFrameTab2
+    if tab and Global("MailFrameTab_OnClick") then
+        Call(Global("MailFrameTab_OnClick"), tab, 2)
+    elseif tab and tab.Click then
+        Call(tab.Click, tab)
+    end
+    return true
+end
+
 --- Open the Send Mail page and fill it in: the name, the subject, the gold
 --- and as many stacks as one mail holds, one at a time. What doesn't fit
 --- stays for the next mail.
@@ -443,13 +476,8 @@ function MailFill:Fill(to, items, money, onDone)
     money = tonumber(money)
     money = money and money >= 1 and math.floor(money) or nil
 
-    -- The Send Mail tab, by its own click handler where the client has it.
-    local tab = _G.MailFrameTab2
-    if tab and Global("MailFrameTab_OnClick") then
-        Call(Global("MailFrameTab_OnClick"), tab, 2)
-    elseif tab and tab.Click then
-        Call(tab.Click, tab)
-    end
+    local onSendTab, whyNot = MailFill.OpenSendTab()
+    if not onSendTab then return false, whyNot end
 
     Call(nameBox.SetText, nameBox, to)
     local subject = _G.SendMailSubjectEditBox

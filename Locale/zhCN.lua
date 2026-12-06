@@ -320,6 +320,7 @@ L["Free one bag slot to split a stack, then press the button again."] = "空出�
 L["%d attached; the rest go in the next mail. Press Send."] = "附上了 %d 件；剩下的放下一封邮件。按发送。"
 L["still filling the last mail"] = "还在填写上一封邮件"
 L["the mailbox is not open"] = "邮箱没有打开"
+L["open the Send Mail tab first"] = "请先打开发送邮件标签"
 L["the mail is set to COD"] = "这封邮件设成了货到付款"
 L["not enough gold on you"] = "你身上的金币不够"
 L["the mail has no gold box"] = "这封邮件没有金币栏"

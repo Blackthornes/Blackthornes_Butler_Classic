@@ -321,6 +321,7 @@ L["Free one bag slot to split a stack, then press the button again."] = "Mach ei
 L["%d attached; the rest go in the next mail. Press Send."] = "%d angehängt; der Rest kommt in die nächste Post. Drück Senden."
 L["still filling the last mail"] = "fülle noch die letzte Post aus"
 L["the mailbox is not open"] = "der Briefkasten ist nicht offen"
+L["open the Send Mail tab first"] = "öffne zuerst den Reiter Post verschicken"
 L["the mail is set to COD"] = "die Post ist auf Nachnahme gestellt"
 L["not enough gold on you"] = "du hast nicht genug Gold dabei"
 L["the mail has no gold box"] = "die Post hat kein Goldfeld"

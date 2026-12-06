@@ -309,6 +309,7 @@ L["Free one bag slot to split a stack, then press the button again."] = "Осв�
 L["%d attached; the rest go in the next mail. Press Send."] = "Вложено: %d; остальное пойдёт в следующем письме. Нажми «Отправить»."
 L["still filling the last mail"] = "ещё заполняю прошлое письмо"
 L["the mailbox is not open"] = "почтовый ящик не открыт"
+L["open the Send Mail tab first"] = "сначала открой вкладку «Отправить письмо»"
 L["the mail is set to COD"] = "письмо стоит наложенным платежом"
 L["not enough gold on you"] = "у тебя с собой мало золота"
 L["the mail has no gold box"] = "в письме нет поля для золота"
