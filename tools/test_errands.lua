@@ -282,22 +282,24 @@ suite.check("takes the smallest stacks that cover the need", table.concat(used, 
     table.concat(used, ","))
 suite.check("and leaves the big one", fake.bags[-1][1] ~= nil and fake.bags[-1][1].count == 20)
 
--- Keep on This Character holds the bank too (a player kept 3 Gold Power
--- Cores there and one came out for a craft, 2026-11-28). The bags now hold
--- 12 Silk Cloth and the bank 20; Tradeskills still asks for 10.
+-- Keep on This Character never holds the bank back from this character's
+-- own crafts (the owner, 2026-11-29): it only stops an item leaving. The
+-- bags now hold 12 Silk Cloth and the bank 20; Tradeskills still asks for 10.
 ns.Bags:Changed()
 local savedGUID = _G.UnitGUID
 _G.UnitGUID = function(unit) if unit == "player" then return "Player-1-00000001" end end
 ns.KeepHere:Set(501, 32)
-suite.check("all of it kept: nothing more taken from the bank", Errands:BankWants()[501] == nil,
+suite.check("all of it kept: the craft still gets its 10", Errands:BankWants()[501] == 10,
     tostring(Errands:BankWants()[501]))
+-- The keep still holds what Restock would mail to another character.
 ns.KeepHere:Set(501, 25)
-suite.check("only what the bank holds past the keep", Errands:BankWants()[501] == 7,
-    tostring(Errands:BankWants()[501]))
+suite.check("a mail want is cut to what is past the keep",
+    Errands:PastKeep({ [501] = 15 })[501] == 7, tostring(Errands:PastKeep({ [501] = 15 })[501]))
+ns.KeepHere:Set(501, 0)
 ns.KeepHere:Set(501, 9999)
 used = {}
 Errands:TakeFromBank()
-suite.check("Keep All: Take from bank moves none of it", #used == 0, table.concat(used, ","))
+suite.check("Keep All: Take from bank still moves it for the craft", #used > 0, table.concat(used, ","))
 ns.KeepHere:Set(501, 0)
 suite.check("no keep: as before", Errands:BankWants()[501] == 10, tostring(Errands:BankWants()[501]))
 _G.UnitGUID = savedGUID

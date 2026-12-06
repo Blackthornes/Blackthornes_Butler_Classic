@@ -781,13 +781,24 @@ function Errands:BankWants()
             clean[itemID] = math.floor(count)
         end
     end
-    return self:PastKeep(clean)
+    -- What other characters asked this one to mail, past what the bags
+    -- hold (Logic/Restock.lua). The keep holds these back, since they
+    -- leave the character; it never holds back this character's own
+    -- crafts (the owner, 2026-11-29).
+    local restock = {}
+    for itemID, count in pairs(ns.Restock and ns.Restock:BankWants() or {}) do
+        restock[itemID] = count
+    end
+    for itemID, count in pairs(self:PastKeep(restock)) do
+        clean[itemID] = math.max(clean[itemID] or 0, count)
+    end
+    return clean
 end
 
---- What the character keeps on itself never leaves the bank (a player kept
---- 3 Gold Power Cores there and one came out for a craft, 2026-11-28):
---- each want, read while the bank is open, is cut to what the bank holds
---- past the keep the bags don't already cover (KeepHere:Effective).
+--- What the character keeps on itself never comes out of the bank to be
+--- mailed away: each want, read while the bank is open, is cut to what the
+--- bank holds past the keep the bags don't already cover
+--- (KeepHere:Effective). Its own crafts are not cut (2026-11-29).
 function Errands:PastKeep(wants)
     if not self.bankOpen or not (ns.KeepHere and next(wants)) then return wants end
     local banked = {}
