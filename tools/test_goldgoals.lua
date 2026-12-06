@@ -306,6 +306,20 @@ suite.check("a few goals don't scroll", GoalsUI:Most() == 0 and not GoalsUI.bar:
 
 UI:Hide()
 
+-- Forever's list of profession lines leaves Cooking and First Aid out
+-- (2026-12-03), so their ranks were never offered. They are read by their
+-- own lines.
+_G.C_TradeSkillUI.GetAllProfessionTradeSkillLines = function() return { 197 } end
+professions[129] = nil
+professions[2939] = { professionName = "Cooking", skillLevel = 0, maxSkillLevel = 0 }
+professions[185] = { professionName = "Cooking", skillLevel = 40, maxSkillLevel = 75 }
+local own = GG.Professions()
+suite.check("Cooking read by its own line", own[185] and own[185].skill == 40 and own[185].max == 75)
+suite.check("First Aid not learned stays out", own[129] == nil)
+suite.check("Tailoring from the list still there", own[197] ~= nil)
+_G.C_TradeSkillUI.GetProfessionInfoBySkillLineID = function() error("secret") end
+suite.check("a client that raises reads nothing made up", pcall(GG.Professions))
+
 for name, value in pairs(saved) do _G[name] = value end
 
 suite.done()

@@ -62,6 +62,10 @@ GG.MODERN = {
     [2945] = 165, [2946] = 186, [2947] = 393, [2948] = 197,
 }
 
+-- Cooking, First Aid and Fishing, read by their own lines (modern, then
+-- Classic's): the game's list of profession lines leaves them out.
+GG.OWN_LINES = { { 2939, 185 }, { 2942, 129 }, { 2943, 356 } }
+
 -- Riding, in order: { spells that teach it, level, usual price }.
 GG.RIDING = {
     { spells = { 33388, 33389 }, level = 40, price = 900000 },
@@ -216,6 +220,24 @@ function GG.Professions()
                         max = math.max(max, old and old.max or 0),
                         name = Text(info.professionName) or (old and old.name) or ENGLISH[line],
                     }
+                end
+            end
+        end
+        -- Forever's list leaves Cooking and First Aid out (2026-12-03), so
+        -- their ranks were never offered. Read them by their own lines.
+        for _, ids in ipairs(GG.OWN_LINES) do
+            local line = ids[#ids]
+            if not list[line] then
+                for _, id in ipairs(ids) do
+                    local info = Call("C_TradeSkillUI.GetProfessionInfoBySkillLineID", id)
+                    if type(info) == "table" then
+                        local max, skill = Number(info.maxSkillLevel), Number(info.skillLevel)
+                        local old = list[line]
+                        if max and max > 0 and (not old or max > old.max) then
+                            list[line] = { skill = skill or 0, max = max,
+                                name = Text(info.professionName) or ENGLISH[line] }
+                        end
+                    end
                 end
             end
         end
