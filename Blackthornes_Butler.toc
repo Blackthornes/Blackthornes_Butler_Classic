@@ -29,6 +29,7 @@ Data\ClassSpells.lua
 Data\QuestItems.lua
 Data\Travel.lua
 Data\TravelZones.lua
+Data\TravelPaths.lua
 
 Logic\Items.lua
 Logic\Bags.lua
@@ -103,5 +104,6 @@ UI\BagWindow.lua
 UI\WayArrow.lua
 UI\TravelCard.lua
 UI\TravelMap.lua
+UI\TravelTrail.lua
 
 Probe\Probe.lua
