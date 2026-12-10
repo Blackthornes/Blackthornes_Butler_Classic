@@ -600,7 +600,12 @@ function GG:Note(result)
     local className = Call("UnitClass", "player")
     local data = self:Data().characters
     local old = data[guid]
+    -- The realm and side, so All characters keeps to the ones here. A realm
+    -- the client leaves blank keeps the one written before.
+    local realm = Text(Call("GetRealmName")) or (type(old) == "table" and Text(old.realm)) or nil
+    local faction = Text((Call("UnitFactionGroup", "player"))) or (type(old) == "table" and Text(old.faction)) or nil
     local same = type(old) == "table" and old.level == result.level and old.money == result.purse
+        and old.realm == realm and old.faction == faction
         and type(old.goals) == "table" and #old.goals == #goals
     if same then
         for index, goal in ipairs(goals) do
@@ -615,12 +620,31 @@ function GG:Note(result)
     data[guid] = {
         name = Text(Call("UnitName", "player")), level = result.level, class = Text(class),
         className = Text(className), money = result.purse, goals = goals, at = Now(),
+        realm = realm, faction = faction,
     }
 end
 
---- Every character's goals, the character playing first: a list of {
---- key, name, level, className, isCurrent, goals (filled), met, money,
---- short (the first goal not met: its label and how short) }.
+--- Is the character a note is filed under (`guid`) on the realm and side
+--- of the one playing (`me`, as { key, realm, faction })? The note says
+--- where it was written; an older note without it goes by the characters
+--- Butler wrote down for the mail (`written`, ns.db.myCharacters). The one
+--- test every list of the player's characters asks decides: a realm not
+--- known goes by the server part of the key.
+function GG.Here(guid, record, me, written)
+    local known = type(written) == "table" and written[guid]
+    known = type(known) == "table" and known or {}
+    local where = {
+        key = guid,
+        realm = Text(record.realm) or Text(known.realm),
+        faction = Text(record.faction) or Text(known.faction),
+    }
+    return ns.Everyone.SameSide(where, me)
+end
+
+--- Every character's goals on this realm and side, the character playing
+--- first: a list of { key, name, level, className, isCurrent, goals
+--- (filled), met, money, short (the first goal not met: its label and how
+--- short) }.
 function GG:Everyone()
     local list = {}
     local me = Text(Call("UnitGUID", "player"))
@@ -636,8 +660,11 @@ function GG:Everyone()
         if character.key and character.gold then gold[character.key] = character.gold end
     end
     local others = {}
+    local here = { key = me, realm = Text(Call("GetRealmName")), faction = Text((Call("UnitFactionGroup", "player"))) }
+    local written = ns.db and ns.db.myCharacters
     for guid, record in pairs(self:Data().characters) do
-        if guid ~= me and type(record) == "table" and type(record.goals) == "table" then
+        if guid ~= me and type(record) == "table" and type(record.goals) == "table"
+            and GG.Here(guid, record, here, written) then
             local goals = {}
             for index, goal in ipairs(record.goals) do
                 goals[index] = { kind = goal.kind, cost = goal.cost, level = goal.level, label = goal.label }
