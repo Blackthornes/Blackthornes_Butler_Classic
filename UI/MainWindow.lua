@@ -2037,6 +2037,13 @@ function UI:ShowMailBox(askItem)
     if not data then return end
     menu.away = 0
     menu.askingItem = askItem and true or nil
+    -- Every other page's rows go, or the last menu's (a jobs line, an
+    -- item, the keep page) draw over the box.
+    for _, button in ipairs({ menu.sellAnyway, menu.auction, menu.keep, menu.sell, menu.bank, menu.mail, menu.bought,
+        menu.hold, menu.holdAll, menu.decide, menu.keepHere, menu.keepAcross, menu.disenchant, menu.ignoreJobs,
+        menu.clearItems, menu.clearSource, menu.keepSave, menu.keepAll, menu.keepBox, menu.keepNote }) do
+        button:Hide()
+    end
     for _, button in ipairs(menu.characters) do button:Hide() end
     UI.HideMailPage(menu)
     menu.back:Hide()
