@@ -704,6 +704,16 @@ Errands.SUBJECTS = {
     [Errands.GOLD_SUBJECT] = true,
 }
 
+--- Is a mail Butler filled on its way, sent but not yet answered by the
+--- game? Send was pressed (the SendMail hook saw Butler's subject) and
+--- neither MAIL_SEND_SUCCESS nor MAIL_FAILED has come. A mailbox closed in
+--- that moment must not forget the fill: the gold, the upgrades and the
+--- restock asks in it were never written down (found 2026-12-12).
+function Errands:SendUnderWay()
+    local call = self.sendCall
+    return self.sending ~= nil and call ~= nil and call.butler == true
+end
+
 --- The mail did not go: it can be filled again.
 function Errands:SendFailed()
     if self.sending then self.filled[self.sending] = nil end
@@ -996,7 +1006,9 @@ function Errands:Arrived(place)
     if place == "mail" then
         self.mailOpen = true
         self.filled = {}
-        self.sending = nil
+        -- Back at a mailbox before the game answered a mail just sent:
+        -- that mail is still waited for.
+        if not self:SendUnderWay() then self.sending = nil end
     else
         self.bankOpen = true
         self:ForgetBankUpgrades()
@@ -1020,10 +1032,14 @@ function Errands:Left(place)
     if place == "bank" and not self.bankOpen and not (ns.UI and ns.UI.openedFor == "bank") then return end
     if place == "mail" then
         self.mailOpen = false
-        self.sending = nil
-        self.sendingUpgrades = nil
-        self.sendCall = nil
-        if ns.Funds then ns.Funds.waiting = nil end
+        -- A mail already sent is kept for the game's answer (Errands:Sent
+        -- or SendFailed); one only filled is forgotten.
+        if not self:SendUnderWay() then
+            self.sending = nil
+            self.sendingUpgrades = nil
+            self.sendCall = nil
+            if ns.Funds then ns.Funds.waiting = nil end
+        end
     else
         -- The last look before it shuts, so what was moved in is kept.
         if self.bankOpen and ns.BagView then pcall(ns.BagView.NoteBank, ns.BagView) end

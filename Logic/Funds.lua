@@ -363,7 +363,12 @@ end
 
 function Funds:OnEnable()
     ns.RegisterEvent(self, "PLAYER_MONEY", function() Funds:MoneyChanged() end)
-    ns.RegisterEvent(self, "MAIL_CLOSED", function() Funds.waiting = nil end)
+    -- A mail already sent waits for the game's answer past the close
+    -- (Errands:SendUnderWay); gold only filled is forgotten.
+    ns.RegisterEvent(self, "MAIL_CLOSED", function()
+        if ns.Errands and ns.Errands.SendUnderWay and ns.Errands:SendUnderWay() then return end
+        Funds.waiting = nil
+    end)
     ns.RegisterEvent(self, "MAIL_FAILED", function() Funds.waiting = nil end)
 end
 
