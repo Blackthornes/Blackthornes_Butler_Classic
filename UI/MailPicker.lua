@@ -14,8 +14,10 @@
 -- call into them is the To box's own SetText. It hides in a fight and whenever Send Mail is not showing, and
 -- it only looks while a mailbox is open.
 --
--- Saved, account wide, never rename them: `namePicker` (nil reads as off, 2026-11-10)
--- and `namePickerLast` (a full name).
+-- Saved, account wide, never rename them: `namePicker` (nil reads as off, 2026-11-10),
+-- `namePickerLast` (a full name) and `namePickerLastFrom` ({ key, realm,
+-- faction } of the character that mail went from, 2026-12-12), so Last
+-- Mailed shows only on that realm and side.
 
 local _, ns = ...
 local L = ns.L
@@ -87,11 +89,38 @@ function Picker:SetEnabled(on)
     self:Update()
 end
 
---- The last name mailed, when it is not the character playing.
+--- Where the character playing is: { key, realm, faction }, each nil when
+--- the client won't say, as Everyone.SameSide reads it.
+function Picker.Here()
+    local Call = ns.Items and ns.Items.Call
+    if not Call then return {} end
+    local function Text(value)
+        local ok, text = pcall(function() return type(value) == "string" and value ~= "" and value or nil end)
+        return ok and text or nil
+    end
+    return {
+        key = ns.KeepHere and ns.KeepHere.PlayerGUID and ns.KeepHere.PlayerGUID() or nil,
+        realm = Text((Call({ "GetRealmName" }))),
+        faction = Text((Call({ "UnitFactionGroup" }, "player"))),
+    }
+end
+
+--- The last name mailed, when it is not the character playing and the
+--- mail went from this realm and side. The name is kept for the whole
+--- account, so one of your characters on another realm or the other side
+--- never shows, and neither does a name mailed from there (it showed on
+--- every character, 2026-12-12). A name saved before the realm and side
+--- were kept still shows.
 function Picker:LastMailed()
     local name = ns.db and Trim(ns.db.namePickerLast)
     if not name then return nil end
     if ns.Errands and ns.Errands:IsMe(name) then return nil end
+    if ns.Errands and ns.Errands.Elsewhere and ns.Errands:Elsewhere(name) then return nil end
+    local from = ns.db.namePickerLastFrom
+    if type(from) == "table" and ns.Everyone and ns.Everyone.SameSide
+        and not ns.Everyone.SameSide(from, Picker.Here()) then
+        return nil
+    end
     return name
 end
 
@@ -152,6 +181,8 @@ function Picker:Sent()
         if ok and type(full) == "string" and full ~= "" then name = full end
     end
     ns.db.namePickerLast = name
+    local here = Picker.Here()
+    ns.db.namePickerLastFrom = next(here) and here or nil
     self.hasEntries = nil
 end
 

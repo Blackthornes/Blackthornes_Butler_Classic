@@ -235,6 +235,8 @@ end
 --- Every character's name on this realm and side, the one playing too,
 --- kept until Verdicts.version moves (the window opening, a choice made).
 local namesCache, namesVersion, myName, myNames
+-- [folded name] = "here" or "elsewhere", for Errands:Elsewhere below.
+local elsewhereCache
 
 local function Fold(text)
     if type(text) ~= "string" then return nil end
@@ -283,6 +285,20 @@ local function AllNames()
             names[#names + 1] = name
         end
     end
+    -- Which names are the player's own characters here, and which only on
+    -- another realm or the other side (Errands:Elsewhere), from the same
+    -- read. A character of that name here wins over one elsewhere.
+    local elsewhere = {}
+    for _, entry in ipairs(list or {}) do
+        local here = Mine(entry) or ns.Everyone.SameSide(entry, me)
+        for _, field in ipairs({ "name", "short" }) do
+            local key = Fold(Text(type(entry) == "table" and entry[field] or nil))
+            if key and elsewhere[key] ~= "here" then
+                elsewhere[key] = here and "here" or "elsewhere"
+            end
+        end
+    end
+    elsewhereCache = elsewhere
     namesCache, namesVersion = names, version
     return names, myName, myNames
 end
@@ -319,28 +335,14 @@ end
 --- a list's Mail to, a learned habit) can name one, and the game won't
 --- mail there (found 2026-11-28). A name that is no character of the
 --- player's (another player, typed in a list's rules) is not held back.
---- Read with the names above, once per Verdicts.version.
-local elsewhereCache, elsewhereVersion
+--- Read with the names above (AllNames), once per Verdicts.version, in
+--- the same read of Tradeskills.
 function Errands:Elsewhere(name)
     if type(name) ~= "string" then return false end
     local folded = Fold(name:match("^(.-)%-[^%-%s]+$") or name)
     if not folded then return false end
-    local version = ns.Verdicts and ns.Verdicts.version
-    if not elsewhereCache or elsewhereVersion ~= version then
-        elsewhereCache, elsewhereVersion = {}, version
-        local list, me = Names()
-        for _, entry in ipairs(list or {}) do
-            local here = Mine(entry) or ns.Everyone.SameSide(entry, me)
-            for _, field in ipairs({ "name", "short" }) do
-                local key = Fold(Text(type(entry) == "table" and entry[field] or nil))
-                -- A character of that name here wins over one elsewhere.
-                if key and elsewhereCache[key] ~= "here" then
-                    elsewhereCache[key] = here and "here" or "elsewhere"
-                end
-            end
-        end
-    end
-    return elsewhereCache[folded] == "elsewhere"
+    AllNames()
+    return (elsewhereCache or {})[folded] == "elsewhere"
 end
 
 --- The name Tradeskills gives the character playing (as Always mail and
