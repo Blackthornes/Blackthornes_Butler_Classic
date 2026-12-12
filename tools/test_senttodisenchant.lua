@@ -150,5 +150,37 @@ local keys = 0
 for _ in pairs(ns.db.sentToDisenchant) do keys = keys + 1 end
 suite.check("a name with no GUID writes nothing", keys == 1, keys)
 
+-- 7. A new login (or a /reload) on the disenchanter: the note outlives the
+-- window's first draw, which comes before the bags are read. It was wiped
+-- there, and the sword went on to the bank alt again (found 2026-12-12).
+local tsButler = _G.BlackthornesTS
+ns = env.Load()
+env.FakeBags({ sword })
+playing = DEE
+_G.UnitGUID = function(unit) if unit == "player" then return playing end end
+_G.UnitName = function(unit) if unit == "player" then return "Dee" end end
+_G.BlackthornesTS = tsButler
+env.Enable(ns)
+ns.BankAlt:SetName("Banky Vault")
+-- Taken from the mailbox last time, so the note knows one is carried.
+ns.db.sentToDisenchant = { [DEE] = { [SWORD] = { count = 1, at = time() - 3600, held = 1 } } }
+suite.check("a new login: no bags read yet", next(ns.Bags.slots) == nil and ns.Bags.stale == true)
+ns.UI:Show("bags")
+local kept = ns.db.sentToDisenchant[DEE] and ns.db.sentToDisenchant[DEE][SWORD]
+suite.check("a new login: the note outlives the window opening", kept ~= nil and kept.count == 1,
+    kept and kept.count)
+row = nil
+for _, group in ipairs(ns.Verdicts:Groups()) do
+    for _, each in ipairs(group.rows) do
+        if each.name == "Fine Sword" then row = each end
+    end
+end
+suite.check("a new login: the sword is still under Disenchant", row and row.verdict == "disenchant",
+    row and row.verdict, row and row.mailTo)
+-- Broken after that, the note still goes.
+fake = env.FakeBags({})
+ns.Bags:Scan()
+suite.check("a new login: broken, the note goes", ns.db.sentToDisenchant[DEE][SWORD] == nil)
+
 _G.BlackthornesTS = nil
 suite.done()

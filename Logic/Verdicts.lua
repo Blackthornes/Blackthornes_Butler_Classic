@@ -1550,6 +1550,11 @@ end
 --- Take off what the character playing no longer carries. Called as the
 --- bags change; true when a note changed.
 function Verdicts:SettleSent()
+    -- Only a finished read counts. Before the first read of a login the
+    -- bags look empty, and the window's first draw took every note off
+    -- (found 2026-12-12).
+    local bags = ns.Bags
+    if not bags or bags.stale or bags.scanning then return false end
     local notes = MyNotes()
     if not notes then return false end
     local changed = false
