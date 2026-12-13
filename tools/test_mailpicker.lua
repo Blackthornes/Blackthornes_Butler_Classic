@@ -214,10 +214,10 @@ holdings[#holdings + 1] = { key = "Player-9-0000000E", name = "Eve Far", realm =
 ns.Verdicts:Changed()
 ns.db.namePickerLast, ns.db.namePickerLastFrom = "Cid Horde", nil
 suite.check("your own character on the other side is not Last Mailed",
-    Names() == "Your Characters, Cara Stonefield, Dain Emberforge", Names())
+    Names() == "YOUR CHARACTERS, Cara Stonefield, Dain Emberforge", Names())
 ns.db.namePickerLast = "Eve Far"
 suite.check("nor your own character on another realm",
-    Names() == "Your Characters, Cara Stonefield, Dain Emberforge", Names())
+    Names() == "YOUR CHARACTERS, Cara Stonefield, Dain Emberforge", Names())
 -- A name that is none of yours, mailed from a Horde character.
 local side = "Horde"
 _G.UnitGUID = function(unit) if unit == "player" then return "Player-1-0000000A" end end
@@ -228,18 +228,18 @@ env.Fire("MAIL_SEND_SUCCESS")
 suite.check("where the mail went from is kept", type(ns.db.namePickerLastFrom) == "table"
     and ns.db.namePickerLastFrom.realm == "Silverpine" and ns.db.namePickerLastFrom.faction == "Horde")
 suite.check("on that side it is Last Mailed",
-    Names() == "Last Mailed, Zed Outsider, Your Characters, Cara Stonefield, Dain Emberforge", Names())
+    Names() == "LAST MAILED, Zed Outsider, YOUR CHARACTERS, Cara Stonefield, Dain Emberforge", Names())
 side = "Alliance"
 suite.check("on the other side it is not",
-    Names() == "Your Characters, Cara Stonefield, Dain Emberforge", Names())
+    Names() == "YOUR CHARACTERS, Cara Stonefield, Dain Emberforge", Names())
 _G.GetRealmName = function() return "Otherrealm" end
 side = "Horde"
 suite.check("nor on another realm",
-    Names() == "Your Characters, Cara Stonefield, Dain Emberforge", Names())
+    Names() == "YOUR CHARACTERS, Cara Stonefield, Dain Emberforge", Names())
 -- A name saved before this was kept still shows.
 ns.db.namePickerLast, ns.db.namePickerLastFrom = "Bob Wither", nil
 suite.check("an older saved name still shows",
-    Names() == "Last Mailed, Bob Wither, Your Characters, Cara Stonefield, Dain Emberforge", Names())
+    Names() == "LAST MAILED, Bob Wither, YOUR CHARACTERS, Cara Stonefield, Dain Emberforge", Names())
 _G.UnitGUID, _G.GetRealmName, _G.UnitFactionGroup = nil, nil, nil
 
 suite.done()

@@ -1109,6 +1109,10 @@ function UI:Clicked(data, button)
         and type(data.job) == "table" and type(data.job.name) == "string" then
         return self:ShowJobMenu(data)
     end
+    -- The Train rows: Skip a Spell.
+    if button == "RightButton" and (data.type == "train" or data.type == "trainnext") then
+        return self:ShowSpellMenu({ type = data.type, level = data.plan and data.plan.nextLevel })
+    end
     if data.type == "ammo" or data.type == "job" or data.type == "jobnext" or data.type == "questbuy"
         or data.type == "skillup"
         or data.type == "train" or data.type == "trainnext" or data.type == "trainalt" then return end
@@ -1309,6 +1313,7 @@ function UI:EnterTraining(data)
             GameTooltip:AddLine(L["Show the way points an arrow to your trainer."], Theme.Unpack("muted"))
         end
     end
+    GameTooltip:AddLine(L["Right-click to skip a spell."], Theme.Unpack("muted"))
     GameTooltip:Show()
 end
 
@@ -1389,6 +1394,7 @@ function UI.MenuRow(parent, text, onClick)
 end
 
 function UI:BuildMenu()
+    if self.spellMenu then self.spellMenu:Hide() end
     if self.menu then return self.menu end
 
     local menu = CreateFrame("Frame", "BlackthornesButlerMenu", UIParent)
@@ -1896,6 +1902,191 @@ function UI:ShowJobMenu(data)
     menu:Show()
 end
 
+--------------------------------------------------------------------------------
+-- Skip a Spell (a player asked, the owner said yes from a mockup,
+-- 2026-12-06): a right-click on the Train row, or the row for a later
+-- level, lists each spell once by name. A click skips every rank of it,
+-- now and later, for this character (ClassTraining:SetLineSkipped). The
+-- spells skipped so far sit under "Skipped:", each with Bring Back. Its
+-- own small frame, so the item menu's pages never have to hide its rows.
+--------------------------------------------------------------------------------
+
+local SPELL_ICON = 16
+
+--- One spell row: its icon, its name, and Bring Back on the right when
+--- it is skipped.
+local function SpellRow(menu)
+    local row = UI.MenuRow(menu, "", function(self)
+        local id = rawget(self, "spellID")
+        if not id or not ns.ClassTraining then return end
+        ns.ClassTraining:SetLineSkipped(id, not self.skipped)
+        UI:ShowSpellMenu(menu.data, true)
+    end)
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(SPELL_ICON, SPELL_ICON)
+    row.icon:SetPoint("LEFT", 6, 0)
+    row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    row.label:ClearAllPoints()
+    row.label:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+    row.back = Theme.CreateLabel(row, "small", "muted")
+    row.back:SetPoint("RIGHT", -8, 0)
+    row.back:SetText(L["Bring Back"])
+    function row:SetText(value)
+        self.label:SetText(value)
+        local extra = self.skipped and (Theme.TextWidth("small", L["Bring Back"]) or 0) + 16 or 0
+        self:SetWidth(math.max(MENU_WIDTH - 16, (Theme.TextWidth("small", value) or 0) + SPELL_ICON + 26 + extra))
+    end
+    row:SetScript("OnEnter", function(self)
+        Widgets.SetRowLight(self, 1)
+        if GameTooltip and not self.skipped then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(L["Skips every rank, now and later."], 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end
+    end)
+    row:SetScript("OnLeave", function(self)
+        Widgets.SetRowLight(self, 0)
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    return row
+end
+
+function UI:BuildSpellMenu()
+    if self.spellMenu then return self.spellMenu end
+    local menu = CreateFrame("Frame", "BlackthornesButlerSpellMenu", UIParent)
+    menu:SetSize(MENU_WIDTH, 60)
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    menu:SetFrameLevel(50)
+    menu:SetClampedToScreen(true)
+    menu:EnableMouse(true)
+    Theme.Fill(menu, "well")
+    Theme.Border(menu, "accent")
+    local inner = CreateFrame("Frame", nil, menu)
+    inner:SetPoint("TOPLEFT", 1, -1)
+    inner:SetPoint("BOTTOMRIGHT", -1, 1)
+    Theme.Border(inner, "metal", 0.8)
+    menu.title = Theme.CreateLabel(menu, "small", "accent")
+    menu.title:SetPoint("TOPLEFT", 8, -8)
+    menu.title:SetPoint("TOPRIGHT", -8, -8)
+    menu.title:SetText(L["Skip a Spell"])
+    menu.rule = menu:CreateTexture(nil, "BORDER")
+    menu.rule:SetPoint("TOPLEFT", 6, -24)
+    menu.rule:SetPoint("TOPRIGHT", -6, -24)
+    menu.rule:SetHeight(1)
+    menu.rule:SetColorTexture(Theme.Unpack("metal", 0.9))
+    menu.skippedHead = Theme.CreateLabel(menu, "small", "accent")
+    menu.skippedHead:SetText(L["Skipped:"])
+    menu.rows = {}
+    menu:SetScript("OnUpdate", function(frame, elapsed)
+        local ok, over = pcall(frame.IsMouseOver, frame)
+        frame.away = (ok and over) and 0 or (frame.away or 0) + (elapsed or 0)
+        if frame.away > 1.5 then frame:Hide() end
+    end)
+    if type(UISpecialFrames) == "table" then
+        table.insert(UISpecialFrames, "BlackthornesButlerSpellMenu")
+    end
+    menu:Hide()
+    self.spellMenu = menu
+    return menu
+end
+
+--- The spells a Train row stands for, drawn fresh: what is ready now, or
+--- what comes at the level the row named.
+function UI.SpellMenuLines(data)
+    local training = ns.ClassTraining
+    local plan = training:Plan()
+    local list = {}
+    if data.type == "train" then
+        list = plan.ready
+    elseif plan.nextLevel and plan.nextLevel == data.level then
+        list = plan.next
+    end
+    return training:ByLine(list), training:SkippedLines()
+end
+
+--- Open the Skip a Spell menu at the mouse, or draw it again in place
+--- (`stay`) after a click.
+function UI:ShowSpellMenu(data, stay)
+    if type(data) ~= "table" or not ns.ClassTraining then return end
+    if self.menu then self:HideMenu() end
+    local menu = self:BuildSpellMenu()
+    menu.data = data
+    menu.away = 0
+    local spells, skipped = UI.SpellMenuLines(data)
+    if #spells == 0 and #skipped == 0 then
+        menu:Hide()
+        return
+    end
+    local training = ns.ClassTraining
+    local used, last, height = 0, nil, 30
+    local width = math.max(MENU_WIDTH - 16, Theme.TextWidth("small", L["Skip a Spell"]) or 0)
+    local function Add(line, isSkipped)
+        used = used + 1
+        local row = menu.rows[used]
+        if not row then
+            row = SpellRow(menu)
+            menu.rows[used] = row
+        end
+        row.spellID = line.id
+        row.skipped = isSkipped
+        row.icon:SetTexture(training.Icon(line.entry))
+        if row.icon.SetDesaturated then pcall(row.icon.SetDesaturated, row.icon, isSkipped) end
+        row.icon:SetAlpha(isSkipped and 0.6 or 1)
+        row.label:SetTextColor(Theme.Unpack(isSkipped and "muted" or "text"))
+        row.back:SetShown(isSkipped)
+        row:SetText(line.name or "?")
+        row:ClearAllPoints()
+        if last then
+            row:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, 0)
+        else
+            row:SetPoint("TOPLEFT", 8, -26)
+        end
+        row:Show()
+        last = row
+        height = height + MENU_ROW
+        width = math.max(width, row:GetWidth() or 0)
+    end
+    for _, line in ipairs(spells) do Add(line, false) end
+    menu.skippedHead:SetShown(#skipped > 0)
+    if #skipped > 0 then
+        menu.skippedHead:ClearAllPoints()
+        if last then
+            menu.skippedHead:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 2, -6)
+        else
+            menu.skippedHead:SetPoint("TOPLEFT", 10, -30)
+        end
+        height = height + 22
+        local spacer = last
+        last = nil
+        for index, line in ipairs(skipped) do
+            Add(line, true)
+            if index == 1 then
+                menu.rows[used]:ClearAllPoints()
+                menu.rows[used]:SetPoint("TOPLEFT", menu.skippedHead, "BOTTOMLEFT", -2, -4)
+            end
+        end
+        if not spacer then height = height + 4 end
+    end
+    for index = used + 1, #menu.rows do menu.rows[index]:Hide() end
+    for index = 1, used do
+        local row = menu.rows[index]
+        row:SetWidth(width)
+        row.fill:SetColorTexture(Theme.Unpack(index % 2 == 1 and "glass" or "glassAlt"))
+    end
+    menu:SetWidth(width + 16)
+    menu:SetHeight(height + 4)
+    if stay and menu:IsShown() then return end
+    local x, y = 0, 0
+    if type(GetCursorPosition) == "function" then
+        x, y = GetCursorPosition()
+        local scale = UIParent:GetEffectiveScale() or 1
+        x, y = x / scale, y / scale
+    end
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x - 10, y + 10)
+    menu:Show()
+end
+
 UI.CLEAR_ARMED = 4
 
 --- Arm or disarm the Clear Items row.
@@ -2039,10 +2230,11 @@ function UI:ShowMailBox(askItem)
     menu.askingItem = askItem and true or nil
     -- Every other page's rows go, or the last menu's (a jobs line, an
     -- item, the keep page) draw over the box.
-    for _, button in ipairs({ menu.sellAnyway, menu.auction, menu.keep, menu.sell, menu.bank, menu.mail, menu.bought,
-        menu.hold, menu.holdAll, menu.decide, menu.keepHere, menu.keepAcross, menu.disenchant, menu.ignoreJobs,
-        menu.clearItems, menu.clearSource, menu.keepSave, menu.keepAll, menu.keepBox, menu.keepNote }) do
-        button:Hide()
+    for _, key in ipairs({ "sellAnyway", "auction", "keep", "sell", "bank", "mail", "bought",
+        "hold", "holdAll", "decide", "keepHere", "keepAcross", "disenchant", "ignoreJobs",
+        "clearItems", "clearSource", "keepSave", "keepAll", "keepBox", "keepNote" }) do
+        local button = rawget(menu, key)
+        if type(button) == "table" and type(button.Hide) == "function" then button:Hide() end
     end
     for _, button in ipairs(menu.characters) do button:Hide() end
     UI.HideMailPage(menu)

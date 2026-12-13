@@ -19,7 +19,8 @@
 --       trainers = { [CLASS] = { [NPC ID] = { name, zone, sub, mapID, x, y, faction, at, teaches } } },
 --       characters = { [GUID] = { name, class, level, realm, faction, ready = { spell IDs }, at } },
 --       learned = { [GUID] = { [spell ID] = true } },  -- the trainer says known
---       skipped = { [GUID] = { [spell ID] = time } },  -- the player skipped it
+--       skipped = { [GUID] = { [spell ID] = time } },  -- one rank (before 2026-12-06)
+--       skippedLines = { [GUID] = { [first rank's ID] = time } },  -- every rank
 --   }
 --
 -- Never rename it, nor the `classTraining` setting (on unless unticked).
@@ -32,6 +33,14 @@
 -- brought back) and tells the other's copy, read through its global inside
 -- a pcall; the newest wins, so a change made while the other was not
 -- loaded still counts.
+--
+-- Skips by spell line (a player asked, the owner said yes, 2026-12-06): a
+-- skip now covers every rank of the spell, now and later, kept under the
+-- first rank's ID in `skippedLines` (found by walking the rank before back,
+-- and by name where the data leaves a gap). Butler's Train row skips this
+-- way from a right-click menu and Equipment's Training drawer does too.
+-- The old one-rank records in `skipped` still count; bringing a line back
+-- clears them for that line.
 --
 -- What is never done: buy a spell without the player's click (Train all
 -- is their click, one spell at a time, each checked again first), or touch
@@ -144,13 +153,13 @@ end
 --- The account save's table, made when first needed.
 function CT:Data()
     local db = ns.db
-    if not db then return { prices = {}, notTaught = {}, trainers = {}, characters = {}, learned = {}, skipped = {} } end
+    if not db then return { prices = {}, notTaught = {}, trainers = {}, characters = {}, learned = {}, skipped = {}, skippedLines = {} } end
     local data = db.classTrainingData
     if type(data) ~= "table" then
         data = {}
         db.classTrainingData = data
     end
-    for _, key in ipairs({ "prices", "notTaught", "trainers", "characters", "learned", "skipped" }) do
+    for _, key in ipairs({ "prices", "notTaught", "trainers", "characters", "learned", "skipped", "skippedLines" }) do
         if type(data[key]) ~= "table" then data[key] = {} end
     end
     return data
@@ -272,10 +281,15 @@ function CT:OwnSkips(guid)
     return type(skips) == "table" and skips or nil
 end
 
---- The spells the character playing skipped ([spell ID] = true), from
---- this addon's record and the other's, the newest change winning.
-function CT:Skipped()
-    local guid = Text(Call("UnitGUID", "player"))
+--- This addon's own record of whole spells skipped for a character:
+--- { [first rank's ID] = time }.
+function CT:OwnLineSkips(guid)
+    local skips = guid and self:Data().skippedLines[guid]
+    return type(skips) == "table" and skips or nil
+end
+
+--- The newest change for each ID, from this addon's record and the other's.
+local function Newest(self, guid, method)
     local newest = {}
     local function Take(skips)
         if type(skips) ~= "table" then return end
@@ -285,16 +299,92 @@ function CT:Skipped()
             end
         end
     end
-    Take(self:OwnSkips(guid))
+    Take(self[method](self, guid))
     for _, other in ipairs(self:Sisters()) do
-        local ok, skips = pcall(other.OwnSkips, other, guid)
-        if ok then Take(skips) end
+        if type(other[method]) == "function" then
+            local ok, skips = pcall(other[method], other, guid)
+            if ok then Take(skips) end
+        end
     end
-    local skipped = {}
-    for id, at in pairs(newest) do
+    return newest
+end
+
+--- The class spell list of the character playing, or nil.
+function CT:ClassList()
+    local _, class = Call("UnitClass", "player")
+    local list = ns.CLASS_SPELLS and Text(class) and ns.CLASS_SPELLS[class]
+    return type(list) == "table" and list or nil
+end
+
+local linesCache = setmetatable({}, { __mode = "k" })
+
+--- Each spell's line, by its first rank: { [spell ID] = first rank's ID }.
+--- The rank before is walked back; where the data leaves a gap (Holy Light
+--- Rank 5), the same name joins the line.
+function CT.LinesOf(list)
+    local lines = linesCache[list]
+    if lines then return lines end
+    lines = {}
+    local byID, before, firstByName, roots = {}, {}, {}, {}
+    for _, entry in ipairs(list) do
+        byID[entry[1]] = entry
+        if entry[6] then before[entry[1]] = entry[6] end
+    end
+    for _, entry in ipairs(list) do
+        local id, seen = entry[1], {}
+        while before[id] and byID[before[id]] and not seen[id] do
+            seen[id] = true
+            id = before[id]
+        end
+        roots[entry[1]] = id
+        local root = byID[id]
+        local name = root[4]
+        if name and (entry[3] or 0) > 0 then
+            local first = firstByName[name]
+            if not first or (root[3] or 0) < (byID[first][3] or 0) then firstByName[name] = id end
+        end
+    end
+    for _, entry in ipairs(list) do
+        local root = roots[entry[1]]
+        local name = byID[root][4]
+        lines[entry[1]] = (name and (entry[3] or 0) > 0 and firstByName[name]) or root
+    end
+    linesCache[list] = lines
+    return lines
+end
+
+--- The first rank's ID of a spell's line, for the character playing's class.
+function CT:LineOf(id)
+    local list = self:ClassList()
+    return list and self.LinesOf(list)[id] or id
+end
+
+--- The spells the character playing skipped ([spell ID] = true), from
+--- this addon's record and the other's, the newest change winning. Every
+--- rank of a skipped line counts. The second return holds only those
+--- skipped by line. Kept until ClassTraining.version moves.
+function CT:Skipped()
+    local guid = Text(Call("UnitGUID", "player"))
+    local key = tostring(guid) .. ":" .. self.version
+    if self.skippedSet and self.skippedKey == key then return self.skippedSet, self.skippedByLine end
+    local skipped, byLine = {}, {}
+    for id, at in pairs(Newest(self, guid, "OwnSkips")) do
         if at > 0 then skipped[id] = true end
     end
-    return skipped
+    local lines = Newest(self, guid, "OwnLineSkips")
+    local list = next(lines) and self:ClassList()
+    if list then
+        local lineOf = self.LinesOf(list)
+        for _, entry in ipairs(list) do
+            local at = lines[lineOf[entry[1]]]
+            if at and at > 0 then
+                skipped[entry[1]] = true
+                byLine[entry[1]] = true
+            end
+        end
+    end
+    self.skippedKey, self.skippedSet, self.skippedByLine = key, skipped, byLine
+    return skipped, byLine
 end
 
 --- Keep one change in this addon's record (the other addon calls it too).
@@ -328,6 +418,94 @@ function CT:IsSkipped(id)
     return self:Skipped()[id] == true
 end
 
+--- Keep one whole-spell change in this addon's record (the other addon
+--- calls it too).
+function CT:KeepLineSkip(guid, id, at)
+    if not (guid and id and type(at) == "number") then return end
+    local data = self:Data()
+    local skips = data.skippedLines[guid]
+    if type(skips) ~= "table" then
+        skips = {}
+        data.skippedLines[guid] = skips
+    end
+    skips[id] = at
+    self:Changed()
+end
+
+--- Skip every rank of a spell, now and later, for the character playing,
+--- or bring it back (on false), clearing old one-rank skips in its line.
+function CT:SetLineSkipped(id, on)
+    local guid = Text(Call("UnitGUID", "player"))
+    if not (guid and id) then return false end
+    local root = self:LineOf(id)
+    local now = math.max(1, Now())
+    local at = on and now or -now
+    local function Tell(method, spellID)
+        self[method](self, guid, spellID, at)
+        for _, other in ipairs(self:Sisters()) do
+            if type(other[method]) == "function" then pcall(other[method], other, guid, spellID, at) end
+        end
+    end
+    if not on then
+        -- Every old one-rank skip in the line, read from the records
+        -- themselves: a rank skipped both ways counts as skipped by line,
+        -- and was left skipped here until a second Bring Back (2026-12-06).
+        local list = self:ClassList()
+        local single = Newest(self, guid, "OwnSkips")
+        if list then
+            local lineOf = self.LinesOf(list)
+            for _, entry in ipairs(list) do
+                local spellID = entry[1]
+                if lineOf[spellID] == root and (single[spellID] or 0) > 0 then
+                    Tell("KeepSkip", spellID)
+                end
+            end
+        end
+    end
+    Tell("KeepLineSkip", root)
+    self:Note()
+    return true
+end
+
+--- One entry per spell line in a list of spells (a plan's ready or next),
+--- in order: { id = first rank's ID, entry, name }.
+function CT:ByLine(spells)
+    local out, seen = {}, {}
+    local list = self:ClassList()
+    local lineOf = list and self.LinesOf(list) or {}
+    for _, spell in ipairs(spells or {}) do
+        local root = lineOf[spell.id] or spell.id
+        if not seen[root] then
+            seen[root] = true
+            out[#out + 1] = { id = root, entry = spell.entry, name = self.SpellName(spell.entry) }
+        end
+    end
+    return out
+end
+
+--- The spells the character playing skipped, one per line, for a way to
+--- bring each back: { id = first rank's ID, entry, name }, by level.
+function CT:SkippedLines()
+    local out, seen = {}, {}
+    local list = self:ClassList()
+    if not list then return out end
+    local skipped = self:Skipped()
+    if not next(skipped) then return out end
+    local lineOf = self.LinesOf(list)
+    local notTaught = self:Data().notTaught
+    local _, _, race = Call("UnitRace", "player")
+    race = Number(race)
+    for _, entry in ipairs(list) do
+        local id = entry[1]
+        local root = lineOf[id] or id
+        if skipped[id] and not seen[root] and not notTaught[id] and CT.RaceOK(entry, race) then
+            seen[root] = true
+            out[#out + 1] = { id = root, entry = entry, name = self.SpellName(entry) }
+        end
+    end
+    return out
+end
+
 --- The spell's name in the client's language, else the data's English.
 function CT.SpellName(entry)
     local name = Text(Call("C_Spell.GetSpellName", entry[1]))
@@ -356,6 +534,7 @@ local function RaceOK(entry, race)
     end
     return false
 end
+CT.RaceOK = RaceOK
 
 --------------------------------------------------------------------------------
 -- The plan
@@ -411,7 +590,8 @@ function CT:Work(player)
     -- all learns them in order).
     local will = {}
     local knownIn = self.KnownIn(list)
-    local skipped = self:Skipped()
+    local skipped, byLine = self:Skipped()
+    local lineOf, listed = self.LinesOf(list), {}
     for _, entry in ipairs(list) do
         local id = entry[1]
         if not notTaught[id] and RaceOK(entry, player.race) then
@@ -419,9 +599,18 @@ function CT:Work(player)
             if known then
                 will[id] = true
             elseif skipped[id] then
-                -- Out of every list and cost; a later rank still shows.
+                -- Out of every list and cost. A one-rank skip lets a later
+                -- rank show. A whole-spell skip is one row, its first rank
+                -- not yet known, due or not: with no row for a spell
+                -- skipped from Coming Soon, nothing brought it back.
                 will[id] = true
-                plan.skipped[#plan.skipped + 1] = Spell(entry, prices)
+                local line = byLine[id] and (lineOf[id] or id)
+                if not line then
+                    plan.skipped[#plan.skipped + 1] = Spell(entry, prices)
+                elseif not listed[line] then
+                    listed[line] = true
+                    plan.skipped[#plan.skipped + 1] = Spell(entry, prices)
+                end
             elseif entry[2] <= player.level then
                 local before = entry[6]
                 if not before or will[before] or knownIn[before] then

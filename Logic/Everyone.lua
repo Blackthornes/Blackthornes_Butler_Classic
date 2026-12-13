@@ -100,16 +100,37 @@ function Everyone.IsFriend(name)
     return ok and friend == true
 end
 
+--- A realm or side folded for comparing (case and spaces left out), or nil
+--- when it is not given ("?" is what Tradeskills writes for one it could
+--- not read).
+local function Place(value)
+    if type(value) ~= "string" then return nil end
+    value = value:gsub("%s+", ""):lower()
+    if value == "" or value == "?" then return nil end
+    return value
+end
+
+--- The server part of a character's key ("Player-<server>-<id>"), or nil.
+local function ServerOf(key)
+    return type(key) == "string" and key:match("^Player%-([^%-]+)%-") or nil
+end
+
 --- Is a Holdings() entry on the realm and side of the character playing
 --- (`me`)? The character playing always is; a realm or side not given, on
---- either, is not held against it.
+--- either, is not held against it, but then two characters of one account
+--- on different servers (their keys say so) are on different realms.
 function Everyone.SameSide(entry, me)
     if type(entry) ~= "table" then return false end
     if entry.isCurrent == true or entry.playing == true then return true end
-    local realm = type(me) == "table" and Text(me.realm)
-    local faction = type(me) == "table" and Text(me.faction)
-    if realm and Text(entry.realm) and Text(entry.realm) ~= realm then return false end
-    if faction and Text(entry.faction) and Text(entry.faction) ~= faction then return false end
+    if type(me) ~= "table" then return true end
+    local realm, theirs = Place(me.realm), Place(entry.realm)
+    if realm and theirs and realm ~= theirs then return false end
+    if not (realm and theirs) and not entry.linked and not me.linked then
+        local mine, other = ServerOf(me.key), ServerOf(entry.key)
+        if mine and other and mine ~= other then return false end
+    end
+    local side, theirSide = Place(me.faction), Place(entry.faction)
+    if side and theirSide and side ~= theirSide then return false end
     return true
 end
 

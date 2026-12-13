@@ -191,3 +191,16 @@ brings Forever commits over updates the line above to the newest one it took.
   FILE_VERSION 10, `SharedWindow.STRATA`, `Strata`, the vendor's `below`).
   Not taken: `bd73884` (a launcher needs another library), `564cda0` and
   `d12dbff` (built on Forever's newer window, which Era's has not caught up to).
+- The 2026-12-12 idea check (2026-12-13): `aeb6190` (the arrow puts itself
+  away after you arrive), `f4730ec`, `3f78155`, `0a2094b` (Last Mailed
+  keeps to this realm and side; `Everyone.SameSide` now matches Forever's,
+  a character key's server standing in for a realm not given), `532806e`,
+  `c4fd9fd`, the Skip a Spell menu on Train rows from `45d8d46` (its
+  Settings list left out; `Logic/ClassTraining.lua` the same as
+  Equipment's again), Farmer's middle-click line on the shared minimap
+  button (`UI/SharedMinimap.lua` FILE_VERSION 5) and the travel file at
+  FILE_VERSION 9 (Hearthstone spots). Not taken: `976de8f` (Forever's
+  recipes), `c7ac209` (Forever's recipe rules), `ee8988f` and `a9f3606`
+  (Restock, not here yet), `62b66ad` (Forever only), `a0efb59`, `1827833`
+  and `97c5bbc` (Settings and bank windows Era doesn't have), `c1865ec`
+  (built on a panel Era doesn't have) and `8cfa04e` (notes only).
