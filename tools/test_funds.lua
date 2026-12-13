@@ -172,6 +172,50 @@ holdings[3].mailAt, holdings[3].mailMoney, holdings[3].clearedAt = nil, nil, nil
 suite.check("Taken: a fresh note with nothing new is not taken",
     not Funds.Taken({ gold = 5 * G, goldAt = now - 900 }, 10 * G, now - 600, 40 * G))
 
+-- 6. Send pressed, then the mailbox closed before the game says the mail
+-- went (found 2026-12-12): the close forgot the fill, so the gold was never
+-- written down and Bob was offered it again.
+ns.db.goldSent = nil
+holdings[3].gold, holdings[3].goldAt = 50 * G, now
+fake.money = 200 * G
+Funds:MoneyChanged()
+Funds:Changed()
+local owed = Funds:For("Bob Stone") and Funds:For("Bob Stone").amount
+suite.check("Bob is owed gold again", owed == 45 * G, owed)
+Errands.hookedSend = true
+_G.GetSendMailMoney = function() return owed end
+env.Fire("MAIL_SHOW")
+suite.check("his mail is filled", (Errands:FillMail("Bob Stone")))
+Errands:OnSendMail("Bob Stone", Errands.GOLD_SUBJECT)
+env.Fire("MAIL_CLOSED")
+env.Fire("MAIL_SEND_SUCCESS")
+suite.check("closed right after Send: the gold is still written down", ns.db.goldSent and ns.db.goldSent["Bob Stone"]
+    and ns.db.goldSent["Bob Stone"][1].amount == owed)
+suite.check("so Bob is not offered it twice", Funds:For("Bob Stone") == nil)
+-- The same close, but the game says the mail failed: nothing written.
+ns.db.goldSent = nil
+Funds:Changed()
+env.Fire("MAIL_SHOW")
+suite.check("his mail is filled again", (Errands:FillMail("Bob Stone")))
+Errands:OnSendMail("Bob Stone", Errands.GOLD_SUBJECT)
+env.Fire("MAIL_CLOSED")
+env.Fire("MAIL_FAILED")
+env.Fire("MAIL_SEND_SUCCESS")
+suite.check("closed after Send and it failed: nothing written", ns.db.goldSent == nil or ns.db.goldSent["Bob Stone"] == nil)
+-- Filled but never sent, then the mailbox closed: a mail sent by hand at
+-- the next mailbox is not counted as that gold.
+env.Fire("MAIL_SHOW")
+suite.check("filled once more", (Errands:FillMail("Bob Stone")))
+env.Fire("MAIL_CLOSED")
+env.Fire("MAIL_SHOW")
+Errands:OnSendMail("Bob Stone", "Hello")
+env.Fire("MAIL_SEND_SUCCESS")
+suite.check("filled, closed unsent: a later mail by hand writes nothing", ns.db.goldSent == nil or ns.db.goldSent["Bob Stone"] == nil)
+suite.check("and Bob is still offered it", Funds:For("Bob Stone") ~= nil)
+env.Fire("MAIL_CLOSED")
+_G.GetSendMailMoney = nil
+Errands.hookedSend = hooked
+
 -- Without Tradeskills, nothing.
 _G.BlackthornesTS = nil
 Funds:Changed()

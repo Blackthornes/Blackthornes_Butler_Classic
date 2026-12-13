@@ -399,6 +399,51 @@ ns.UI:Show("bags")
 suite.check("the window shows with training rows", ns.UI:IsShown())
 ns.UI:Hide()
 
+-- 9. Skip a Spell from the Train row (2026-12-06): a right-click lists each
+-- spell once; a click skips the whole spell and it moves under Skipped:
+-- with Bring Back; Settings' Gold page lists it too. The Train row's hover
+-- ends with the hint.
+local UI = ns.UI
+level, known = 12, { [1] = true }
+CT:Data().notTaught = {}
+CT:Data().skipped, CT:Data().skippedLines = {}, {}
+CT:Changed()
+UI:Show("bags")
+local trainRow
+for _, row in ipairs(Jobs:TrainingLines()) do if row.type == "train" then trainRow = row end end
+suite.check("a Train row to right-click", trainRow ~= nil)
+GameTooltip:SetOwner(UI.frame or UIParent)
+UI:EnterTraining(trainRow)
+suite.check("the hover ends with the hint", GameTooltip._lines[#GameTooltip._lines] == "Right-click to skip a spell.",
+    tostring(GameTooltip._lines[#GameTooltip._lines]))
+UI:Clicked(trainRow, "RightButton")
+local spellMenu = UI.spellMenu
+suite.check("a right-click opens Skip a Spell", spellMenu and spellMenu:IsShown() and spellMenu.title:GetText() == "Skip a Spell")
+local function Shown()
+    local list = {}
+    for _, row in ipairs(spellMenu.rows) do
+        if row:IsShown() then list[#list + 1] = row.label:GetText() .. (row.skipped and "*" or "") end
+    end
+    return table.concat(list, ",")
+end
+suite.check("each spell once, by name", Shown() == "Frostbolt,Frost Nova,Quest Spell", Shown())
+suite.check("no Skipped: heading yet", not spellMenu.skippedHead:IsShown())
+local click = spellMenu.rows[1]:GetScript("OnClick")
+click(spellMenu.rows[1], "LeftButton")
+suite.check("a click skips every rank", CT:IsSkipped(2) and CT:IsSkipped(4))
+suite.check("the menu stays, the spell under Skipped:", spellMenu:IsShown() and spellMenu.skippedHead:IsShown()
+    and Shown() == "Frost Nova,Quest Spell,Frostbolt*", Shown())
+suite.check("the gold kept back drops", CT:ReadyCost() == CT:Plan().cost and #CT:Plan().ready == 2)
+UI:ShowSpellMenu({ type = "train" })
+local last = spellMenu.rows[1]
+for _, row in ipairs(spellMenu.rows) do if row:IsShown() and row.skipped then last = row end end
+last:GetScript("OnClick")(last, "LeftButton")
+suite.check("Bring Back in the menu works too", not CT:IsSkipped(2) and not spellMenu.skippedHead:IsShown())
+spellMenu:Hide()
+UI:Hide()
+CT:Data().skipped, CT:Data().skippedLines = {}, {}
+CT:Changed()
+
 for name, value in pairs(saved) do _G[name] = value end
 _G.BlackthornesTS = nil
 _G.C_Map = nil

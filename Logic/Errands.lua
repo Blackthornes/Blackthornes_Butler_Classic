@@ -235,6 +235,8 @@ end
 --- Every character's name on this realm and side, the one playing too,
 --- kept until Verdicts.version moves (the window opening, a choice made).
 local namesCache, namesVersion, myName, myNames
+-- [folded name] = "here" or "elsewhere", for Errands:Elsewhere below.
+local elsewhereCache
 
 local function Fold(text)
     if type(text) ~= "string" then return nil end
@@ -283,6 +285,20 @@ local function AllNames()
             names[#names + 1] = name
         end
     end
+    -- Which names are the player's own characters here, and which only on
+    -- another realm or the other side (Errands:Elsewhere), from the same
+    -- read. A character of that name here wins over one elsewhere.
+    local elsewhere = {}
+    for _, entry in ipairs(list or {}) do
+        local here = Mine(entry) or ns.Everyone.SameSide(entry, me)
+        for _, field in ipairs({ "name", "short" }) do
+            local key = Fold(Text(type(entry) == "table" and entry[field] or nil))
+            if key and elsewhere[key] ~= "here" then
+                elsewhere[key] = here and "here" or "elsewhere"
+            end
+        end
+    end
+    elsewhereCache = elsewhere
     namesCache, namesVersion = names, version
     return names, myName, myNames
 end
@@ -319,28 +335,14 @@ end
 --- a list's Mail to, a learned habit) can name one, and the game won't
 --- mail there (found 2026-11-28). A name that is no character of the
 --- player's (another player, typed in a list's rules) is not held back.
---- Read with the names above, once per Verdicts.version.
-local elsewhereCache, elsewhereVersion
+--- Read with the names above (AllNames), once per Verdicts.version, in
+--- the same read of Tradeskills.
 function Errands:Elsewhere(name)
     if type(name) ~= "string" then return false end
     local folded = Fold(name:match("^(.-)%-[^%-%s]+$") or name)
     if not folded then return false end
-    local version = ns.Verdicts and ns.Verdicts.version
-    if not elsewhereCache or elsewhereVersion ~= version then
-        elsewhereCache, elsewhereVersion = {}, version
-        local list, me = Names()
-        for _, entry in ipairs(list or {}) do
-            local here = Mine(entry) or ns.Everyone.SameSide(entry, me)
-            for _, field in ipairs({ "name", "short" }) do
-                local key = Fold(Text(type(entry) == "table" and entry[field] or nil))
-                -- A character of that name here wins over one elsewhere.
-                if key and elsewhereCache[key] ~= "here" then
-                    elsewhereCache[key] = here and "here" or "elsewhere"
-                end
-            end
-        end
-    end
-    return elsewhereCache[folded] == "elsewhere"
+    AllNames()
+    return (elsewhereCache or {})[folded] == "elsewhere"
 end
 
 --- The name Tradeskills gives the character playing (as Always mail and
@@ -704,6 +706,16 @@ Errands.SUBJECTS = {
     [Errands.GOLD_SUBJECT] = true,
 }
 
+--- Is a mail Butler filled on its way, sent but not yet answered by the
+--- game? Send was pressed (the SendMail hook saw Butler's subject) and
+--- neither MAIL_SEND_SUCCESS nor MAIL_FAILED has come. A mailbox closed in
+--- that moment must not forget the fill: the gold, the upgrades and the
+--- restock asks in it were never written down (found 2026-12-12).
+function Errands:SendUnderWay()
+    local call = self.sendCall
+    return self.sending ~= nil and call ~= nil and call.butler == true
+end
+
 --- The mail did not go: it can be filled again.
 function Errands:SendFailed()
     if self.sending then self.filled[self.sending] = nil end
@@ -996,7 +1008,9 @@ function Errands:Arrived(place)
     if place == "mail" then
         self.mailOpen = true
         self.filled = {}
-        self.sending = nil
+        -- Back at a mailbox before the game answered a mail just sent:
+        -- that mail is still waited for.
+        if not self:SendUnderWay() then self.sending = nil end
     else
         self.bankOpen = true
         self:ForgetBankUpgrades()
@@ -1020,10 +1034,14 @@ function Errands:Left(place)
     if place == "bank" and not self.bankOpen and not (ns.UI and ns.UI.openedFor == "bank") then return end
     if place == "mail" then
         self.mailOpen = false
-        self.sending = nil
-        self.sendingUpgrades = nil
-        self.sendCall = nil
-        if ns.Funds then ns.Funds.waiting = nil end
+        -- A mail already sent is kept for the game's answer (Errands:Sent
+        -- or SendFailed); one only filled is forgotten.
+        if not self:SendUnderWay() then
+            self.sending = nil
+            self.sendingUpgrades = nil
+            self.sendCall = nil
+            if ns.Funds then ns.Funds.waiting = nil end
+        end
     else
         -- The last look before it shuts, so what was moved in is kept.
         if self.bankOpen and ns.BagView then pcall(ns.BagView.NoteBank, ns.BagView) end

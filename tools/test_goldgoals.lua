@@ -230,6 +230,39 @@ suite.check("All characters lists them under the list", GoalsUI.rows[2]:IsShown(
 suite.check("with how many are met", GoalsUI.rows[2].value:GetText() == "1 of 2 met", GoalsUI.rows[2].value:GetText())
 UI:SetView("bags")
 
+-- Only characters on this realm and side, as every other list of your
+-- characters in Butler. Each note says where it was written; an older note
+-- goes by the characters Butler wrote down for the mail, then by the
+-- server part of its key.
+suite.check("the note says the side it was written on", data["Player-1-AAA"].faction == "Alliance",
+    tostring(data["Player-1-AAA"].faction))
+local function Note(name, faction)
+    return { name = name, level = 30, className = "Rogue", money = 1 * G, faction = faction,
+        goals = { { kind = "class", cost = 1 * G, label = "Class spells: 1 to train" } }, at = 1 }
+end
+data["Player-1-CCC"] = Note("Cid Thorne", "Horde")
+data["Player-1-DDD"] = Note("Dag Moss")
+data["Player-9-ZZZ"] = Note("Zed Faraway")
+local myCharacters = ns.db.myCharacters
+ns.db.myCharacters = {
+    ["Player-1-AAA"] = { name = "Elira Dawnmere", faction = "Alliance" },
+    ["Player-1-DDD"] = { name = "Dag Moss", faction = "Horde" },
+}
+local function Names(list)
+    local names = {}
+    for _, entry in ipairs(list) do names[#names + 1] = entry.name end
+    return table.concat(names, ", ")
+end
+everyone = GG:Everyone()
+suite.check("the other side and another realm stay out", #everyone == 2
+    and everyone[2].name == "Bram Holloway", Names(everyone))
+UI:SetView("all")
+suite.check("and the count leaves them out", GoalsUI.head.purse:GetText() == "2 characters",
+    GoalsUI.head.purse:GetText())
+UI:SetView("bags")
+ns.db.myCharacters = myCharacters
+data["Player-1-CCC"], data["Player-1-DDD"], data["Player-9-ZZZ"] = nil, nil, nil
+
 -- Turned off.
 ns.HandleSlash("goals off")
 suite.check("off is saved", ns.db.goldGoals == false)
