@@ -23,6 +23,14 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 0.12.0
+
+- Right-click a Train row to skip a spell or bring it back.
+- The arrow puts itself away once you are there.
+
+Fixes and changes:
+- Various bug fixes.
+
 ## 0.11.0
 
 - Auction Only If It Pays sets how much better than a vendor the auction house must be.

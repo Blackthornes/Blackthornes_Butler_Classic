@@ -5,6 +5,10 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "0.12.0", lines = {
+        "Right-click a Train row to skip a spell or bring it back.",
+        "The arrow puts itself away once you are there.",
+    } },
     { version = "0.11.0", lines = {
         "Auction Only If It Pays sets how much better than a vendor the auction house must be.",
         "Fill mail works without Tradeskills.",
@@ -21,9 +25,5 @@ ns.WHATS_NEW = {
         "Store in Bank puts items away on your bank alt.",
         "Extra pet food goes to your bank alt.",
         "A Butler Bags key opens the bag window.",
-    } },
-    { version = "0.8.0", lines = {
-        "Keep Across Characters lets you keep a set number of an item across all your characters.",
-        "Swap When Full now offers a swap for quest loot.",
     } },
 }
