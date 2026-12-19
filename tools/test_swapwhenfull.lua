@@ -15,6 +15,8 @@
 --   9. A quest item in the bags is never destroyed.
 --  10. Two short stacks that fit in one slot: nothing offered, since
 --      stacking them makes room without destroying anything.
+--  11. An item marked Keep while the popup shows is never destroyed: the
+--      popup looks again, and Swap asks the verdict once more.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("swapwhenfull")
@@ -178,5 +180,28 @@ Open({ { id = 801, name = "Ringed Helm", quality = 2 } })
 suite.check("one stack left: the popup is back", Showing())
 env.Fire("LOOT_CLOSED")
 fake.bags[0][3] = nil
+
+-- 11. The player marks the offered item Keep while the popup shows.
+env.Fire("BAG_UPDATE_DELAYED")
+picked = {}
+Open({ { id = 801, name = "Ringed Helm", quality = 2 } })
+suite.check("the popup offers the pelt", Showing() and Swap.pick and Swap.pick.entry.itemID == 702)
+-- Hold the popup's next look, so the Swap click lands before it.
+local after, held, told = C_Timer.After, {}, 0
+local changed = Swap.Changed
+Swap.Changed = function(self) told = told + 1; return changed(self) end
+C_Timer.After = function(_, fn) held[#held + 1] = fn end
+ns.Verdicts:SetChoice(702, "keep")
+C_Timer.After, Swap.Changed = after, changed
+suite.check("marking it Keep tells the popup", told > 0, tostring(told))
+Swap:Take()
+suite.check("an item marked Keep: nothing deleted", deleted == 1, tostring(deleted))
+suite.check("and nothing picked up", #picked == 0 and holding == nil, table.concat(picked, ","))
+suite.check("the pelt is still there", fake.bags[0][2] ~= nil)
+Swap.settling = false
+Swap:Refresh()
+suite.check("the popup looks again and leaves the pelt", not (Swap.pick and Swap.pick.entry.itemID == 702))
+ns.Verdicts:SetChoice(702, nil)
+env.Fire("LOOT_CLOSED")
 
 suite.done()

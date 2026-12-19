@@ -2126,7 +2126,7 @@ function Verdicts:Groups()
 
     -- How many of each item have gone to an alt's upgrade so far: past
     -- what it wants, a copy gets its own verdict.
-    local allotted, slotVerdicts = {}, {}
+    local allotted, slotVerdicts, judged = {}, {}, {}
     for _, entry in ipairs(entries) do
         local verdict, reason, unit, extra = self:Judge(entry)
         -- Kept on this character: only enough stacks for the number; the
@@ -2136,7 +2136,14 @@ function Verdicts:Groups()
             local id = entry.itemID
             local plan = plans[id]
             if not plan then
-                local kept, split = ns.KeepHere.Plan(byItem[id] or { entry }, extra.keepHere)
+                -- Only stacks not yet given a verdict: one already going
+                -- to an alt (a rule above the keep) is not kept here, so
+                -- picking it kept nothing and sold the rest (2026-12-14).
+                local open = {}
+                for _, other in ipairs(byItem[id] or { entry }) do
+                    if other == entry or not judged[other] then open[#open + 1] = other end
+                end
+                local kept, split = ns.KeepHere.Plan(open, extra.keepHere)
                 plan = { kept = kept, split = split }
                 plans[id] = plan
                 if split then
@@ -2184,8 +2191,16 @@ function Verdicts:Groups()
             end
         end
         slotVerdicts[entry.bag .. ":" .. entry.slot] = { key = entry.key, verdict = verdict }
+        judged[entry] = true
         local group = byVerdict[verdict]
         local key = verdict .. "|" .. (entry.bound and "b|" or "") .. tostring(entry.link or entry.itemID)
+        -- A Mail row goes to one character: stacks of one item going to
+        -- two (an alt's share, then the bank alt) are two rows, or Fill
+        -- Mail sent the first name all of it, capped at its share
+        -- (2026-12-14).
+        if verdict == "mail" and extra and type(extra.to) == "string" then
+            key = key .. "|to|" .. extra.to
+        end
         local row = rowsByKey[key]
         if not row then
             row = {
@@ -2320,6 +2335,7 @@ function Verdicts:Redraw()
     if ns.UI then ns.UI:Refresh() end
     if ns.Selling then ns.Selling:Update() end
     if ns.Trash then ns.Trash:Changed() end
+    if ns.SwapWhenFull then ns.SwapWhenFull:Changed() end
     if ns.BagWindow then ns.BagWindow:Changed() end
     if ns.PlaceBar then ns.PlaceBar:Changed() end
     if ns.BagMarks then ns.BagMarks:Changed() end
