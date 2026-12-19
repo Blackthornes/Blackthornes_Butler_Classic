@@ -321,13 +321,19 @@ function Items:Loaded(itemID)
     else
         self.missed[itemID] = (self.missed[itemID] or 0) + 1
     end
+    self.loadedIDs = self.loadedIDs or {}
+    self.loadedIDs[itemID] = true
     if self.loadPending then return end
     self.loadPending = true
     C_Timer.After(0.2, function()
         Items.loadPending = false
+        local ids = Items.loadedIDs or {}
+        Items.loadedIDs = nil
         if ns.Everyone then ns.Everyone:NamesArrived() end
         if ns.Quests then ns.Quests:ItemsArrived() end
-        if ns.Verdicts then ns.Verdicts:Changed() end
+        -- Only these items are judged again (speed check, 2026-12-15): a
+        -- load used to judge every item and lay the closed Bags out again.
+        if ns.Verdicts then ns.Verdicts:ForgetItems(ids) end
     end)
 end
 

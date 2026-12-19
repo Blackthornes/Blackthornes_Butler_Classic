@@ -2337,10 +2337,10 @@ function UI:Refresh(force)
     if ns.Ammo then ns.Ammo:Offer() end
     if ns.Jobs and ns.Jobs.VendorOffer then ns.Jobs:VendorOffer() end
     local search = self:BagSearch()
-    local key = ("%d:%d:%s:%d:%d:%d:%d:%d:%s:%s:%s:%s:%s"):format(ns.QuestBuy and ns.QuestBuy.version or 0,
+    local key = ("%d:%d:%s:%d:%d:%d:%d:%d:%d:%s:%s:%s:%s:%s"):format(ns.QuestBuy and ns.QuestBuy.version or 0,
         ns.Quests and ns.Quests.version or 0,
         tostring(ns.Quests and ns.Quests.auctionOpen), ns.ClassTraining and ns.ClassTraining.version or 0,
-        ns.Bags.version, ns.Verdicts.version,
+        ns.Bags.version, ns.Verdicts.version, ns.Verdicts.forgot or 0,
         ns.Funds and ns.Funds.version or 0, ns.Jobs and ns.Jobs.version or 0, tostring(ns.Errands.mailOpen),
         tostring(ns.Selling and ns.Selling.merchantOpen), tostring(ns.Ammo and ns.Ammo.offerKey),
         ns.Jobs and ns.Jobs.vendorKey or "", search)

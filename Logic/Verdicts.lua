@@ -2293,8 +2293,10 @@ function Verdicts:ForgetItems(ids)
         end
     end
     self.groupCache = nil
+    -- Lists drawn once per Verdicts.version look at this too.
+    self.forgot = (self.forgot or 0) + 1
     if ns.BagView and type(ns.BagView.ForgetItems) == "function" then ns.BagView:ForgetItems(ids) end
-    self:Redraw()
+    self:Redraw(nil, ids)
 end
 
 --- Judge every item again next time it is asked, without a redraw: the
@@ -2331,12 +2333,13 @@ function Verdicts:BagsChanged()
     self:Redraw(true)
 end
 
-function Verdicts:Redraw()
+--- Redraw what shows. `ids` ([itemID] = true): only these items moved.
+function Verdicts:Redraw(now, ids)
     if ns.UI then ns.UI:Refresh() end
     if ns.Selling then ns.Selling:Update() end
     if ns.Trash then ns.Trash:Changed() end
     if ns.SwapWhenFull then ns.SwapWhenFull:Changed() end
-    if ns.BagWindow then ns.BagWindow:Changed() end
+    if ns.BagWindow then ns.BagWindow:Changed(nil, ids) end
     if ns.PlaceBar then ns.PlaceBar:Changed() end
     if ns.BagMarks then ns.BagMarks:Changed() end
 end
