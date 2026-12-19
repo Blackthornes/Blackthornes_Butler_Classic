@@ -168,6 +168,12 @@ Copied over since, one at a time:
   Marks, per-character marks, the Quest Items group and kinds, Restock,
   search words and the Butler Bank tab.
 
+- 2026-12-19: Veil fixes `1cf7fba` and `e43ae74` (the wheel part of
+  `4cf11da` stays out); `4c66cf8` the one window stays shut after a close on
+  leaving a vendor (Classic SharedWindow FILE_VERSION 11, with its test).
+  Not taken: `d2d62e1`, since Classic has no switches or toggle chips and
+  its house kit chips already measure their own label.
+
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
 - Shared travel and arrow files, the same in all five Classic repos
