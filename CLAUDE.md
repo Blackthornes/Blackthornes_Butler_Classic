@@ -1172,6 +1172,10 @@ to `STARTER_TEACHES` (6). With none far enough, Show the way says the
 ones seen teach only up to level N. A trainer that stops early no longer
 marks later spells as taught by no trainer. Tested in
 `tools/test_classtraining.lua`.
+A trainer's own level wins (2026-12-19, from Forever's `90cc4f3`): a
+spell the trainer teaches at another level than the shipped list keeps
+that level in `classTrainingData.levels[spellID]` (never rename it;
+`CT.LevelOf`), and waits until the character gets there.
 Skipping a spell (a player asked, the owner said build it,
 2026-10-22): right-click a spell in Equipment's Training drawer to skip
 it, and again to bring it back. Kept account wide in

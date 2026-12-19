@@ -173,6 +173,25 @@ Copied over since, one at a time:
   leaving a vendor (Classic SharedWindow FILE_VERSION 11, with its test).
   Not taken: `d2d62e1`, since Classic has no switches or toggle chips and
   its house kit chips already measure their own label.
+  Also taken the same day: `189af01` and `ca4d87e` (set pieces are never
+  looked up with the game's set calls, the Mac crash; each set counts its
+  own copy), `1426050` (a keep here below an alt rule, one Mail row a
+  character), `9bbc554` (a list's Keep Here saves on the list it was typed
+  for), `ab39460` (the trash can stacks only stacks with one verdict),
+  `66c7f25` (Swap When Full asks the verdict again before it destroys),
+  `d5f3791` and `dd47fb4` (item loads judge only those items; gold moves
+  only the gold line), `b7f6838` (bank moves check the bank is shown, a
+  mail split checks its slot), `414ef09` and `74408d6` (gold on its way
+  kept by GUID, old notes let go at login, `Jobs:ForgetCharacter` for
+  Tradeskills' Forget Character; its restock asks part is Forever only),
+  `e994a81` (the notes), `90cc4f3` (a trainer's own level wins; the same
+  `Logic/ClassTraining.lua` as Equipment Classic's) and `6ddb3eb` (Butler's
+  own Key Bindings section; only the two keys Era has).
+  Not taken: `1078dfa` (Classic Butler has no Settings Set Default), the
+  SearchWords and Butler Bank parts of `dd47fb4`, `b7f6838` and their tests
+  (Classic has neither), and `test_groupshares.lua`'s Send Level-Up
+  Materials cases (that rule is Forever only; Classic's test uses the alt
+  craft share instead).
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
