@@ -197,8 +197,8 @@ function Trash.MaxStack(itemID)
     return tonumber(max)
 end
 
---- Two short stacks of one item that fit in one slot: { merge = true,
---- entry, to, max }, or nil. The smaller stack (`entry`, in a bag that
+--- Two short stacks of one item with one verdict that fit in one slot:
+--- { merge = true, entry, to, max }, or nil. The smaller stack (`entry`, in a bag that
 --- takes anything) goes onto the fullest stack that still has room for it.
 function Trash:Merge(bags)
     local byItem = {}
@@ -217,6 +217,17 @@ function Trash:Merge(bags)
         if a.bag ~= b.bag then return a.bag < b.bag end
         return a.slot < b.slot
     end
+    -- Only stacks with the same verdict: Keep on This Character splits a
+    -- kept stack from the rest, and stacking them again undid it, so
+    -- Butler split once more and the can came back (a bug pass, 2026-12-14).
+    local verdicts = {}
+    local function VerdictOf(entry)
+        if verdicts[entry] == nil then
+            local ok, verdict = pcall(ns.Verdicts.VerdictOf, ns.Verdicts, entry)
+            verdicts[entry] = ok and verdict or false
+        end
+        return verdicts[entry]
+    end
     local best
     for itemID, list in pairs(byItem) do
         local max = #list > 1 and self.MaxStack(itemID)
@@ -227,7 +238,8 @@ function Trash:Merge(bags)
                     local to
                     for i = #list, 1, -1 do
                         local other = list[i]
-                        if other ~= from and (from.count or 1) + (other.count or 1) <= max then
+                        if other ~= from and (from.count or 1) + (other.count or 1) <= max
+                            and VerdictOf(other) == VerdictOf(from) then
                             to = other
                             break
                         end
