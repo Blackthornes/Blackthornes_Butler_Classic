@@ -998,6 +998,7 @@ function SettingsUI:SyncLists()
 
     if not controls.listsKeep.editBox:HasFocus() then
         controls.listsKeep:SetText(rule.keep and tostring(rule.keep) or "")
+        controls.listsKeep.forList = list and list.id
     end
 end
 
@@ -1374,7 +1375,16 @@ function SettingsUI:BuildPages()
     -- to and how many of each stay on every character.
     pages:Section("bankalt", 1, L["YOUR TRADESKILLS LISTS"])
     local listRow = pages:Row("bankalt", 1, "", nil)
+    local SaveListKeep
     controls.listsPick = SettingsUI.CharacterPicker(listRow, 0, function()
+        -- A number still being typed belongs to the list it was typed for:
+        -- a click on this picker leaves the keyboard in the box, so it was
+        -- saved on the list picked next (a bug pass, 2026-12-14).
+        local edit = controls.listsKeep and controls.listsKeep.editBox
+        if edit and edit:HasFocus() then
+            SaveListKeep()
+            edit:ClearFocus()
+        end
         SettingsUI:SyncLists()
     end)
     controls.listsPick.least = COLUMN_WIDTH
@@ -1389,12 +1399,13 @@ function SettingsUI:BuildPages()
     end)
 
     local keepRow = pages:Row("bankalt", 1, L["Keep Here:"], nil)
-    local function SaveListKeep()
-        local list = SettingsUI:PickedList()
-        if not list then return end
+    function SaveListKeep()
+        -- The list the box was filled for (SettingsUI:SyncLists).
+        local id = controls.listsKeep.forList
+        if id == nil then return end
         local count = tonumber(controls.listsKeep.editBox:GetText()) or 0
-        if count == (ns.ListRules:Get(list.id).keep or 0) then return end
-        ns.ListRules:SetKeep(list.id, count)
+        if count == (ns.ListRules:Get(id).keep or 0) then return end
+        ns.ListRules:SetKeep(id, count)
     end
     controls.listsKeep = Widgets.CreateSearchBox(keepRow, "0", nil, SaveListKeep, { plain = true })
     controls.listsKeep:SetSize(60, 24)
