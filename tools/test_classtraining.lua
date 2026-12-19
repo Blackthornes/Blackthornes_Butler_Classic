@@ -444,6 +444,37 @@ UI:Hide()
 CT:Data().skipped, CT:Data().skippedLines = {}, {}
 CT:Changed()
 
+-- 9. A trainer that asks a higher level than the shipped list (a level 40
+-- druid was told to train Primal Bite Rank 2, which the trainer teaches at
+-- 50, 2026-12-16): the trainer's level wins, is kept, and the spell waits
+-- under the next level until the character gets there.
+level, known = 12, { [1] = true, [2] = true }
+CT:Data().skipped, CT:Data().skippedLines, CT:Data().levels = {}, {}, nil
+CT:Data().notTaught = {}
+services = {
+    { "Frostbolt", "Rank 3", "unavailable", 300, 20, 4 },
+}
+CT:Changed()
+local function ReadyIds()
+    local out = {}
+    for _, spell in ipairs(CT:Plan().ready) do out[#out + 1] = spell.id end
+    return "," .. table.concat(out, ",") .. ","
+end
+suite.check("before the trainer is seen, the shipped level offers rank 3", ReadyIds():find(",4,", 1, true) ~= nil, ReadyIds())
+env.Fire("TRAINER_SHOW")
+suite.check("the trainer's higher level is kept", CT:Data().levels and CT:Data().levels[4] == 20)
+suite.check("the spell is not ready below that level", ReadyIds():find(",4,", 1, true) == nil, ReadyIds())
+local later = false
+for _, spell in ipairs(CT:Plan().next) do if spell.id == 4 and spell.level == 20 then later = true end end
+suite.check("it waits under level 20", later and CT:Plan().nextLevel ~= nil)
+level = 20
+CT:Changed()
+suite.check("and is ready at 20", ReadyIds():find(",4,", 1, true) ~= nil, ReadyIds())
+level = 12
+CT:Data().levels = nil
+CT:Data().notTaught = {}
+CT:Changed()
+
 for name, value in pairs(saved) do _G[name] = value end
 _G.BlackthornesTS = nil
 _G.C_Map = nil
