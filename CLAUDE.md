@@ -301,8 +301,12 @@ the player's characters from Butler's own notes. Mail rules only send to
 characters on this realm and side (`Everyone.SameSide`, Classic's own).
 Item rows take Shift-click (link in chat) and Ctrl-click (try on), and
 "Open or close the window" is a key binding with no key set
-(`Bindings.xml`). Tested in `tools/test_mailfill.lua`,
-`tools/test_itemclicks.lua` and `tools/test_windowkey.lua`.
+(`Bindings.xml`). Each key sits in Butler's own section of the Key
+Bindings page (category `BINDING_CATEGORY_BLACKTHORNESBUTLER`, titled by
+that global, no `header=`; 2026-12-19, from Forever's `6ddb3eb`, the same
+form as Equipment, Pets and Farmer Classic). Tested in
+`tools/test_mailfill.lua`, `tools/test_itemclicks.lua`,
+`tools/test_windowkey.lua` and `tools/test_keysections.lua`.
 
 ## Wait for a better price
 
@@ -791,8 +795,10 @@ of the window (with how old each balance is), and `Errands:Recipients`
 gives each its `money`, which Fill mail passes to Tradeskills'
 `FillMail(name, items, money)`: with that character's items, or gold
 alone. The player presses Send. Gold Butler filled and then saw leave the
-purse (`Funds:Filled`, `PLAYER_MONEY`) is kept in `goldSent[full name]`
-(never rename it) and counted toward that character until its own record
+purse (`Funds:Filled`, `PLAYER_MONEY`) is kept in `goldSent[key]`
+(never rename it; the key is the character's GUID from `Holdings()`, so a
+rename keeps it, with `name` on each note; a note kept under the full name
+before 2026-12-19 is read too and moves to the GUID in `Funds:OnItsWay`) and counted toward that character until its own record
 shows it took it, or 30 days pass (unclaimed mail goes back), so it is
 never sent twice; a note also goes once that character's mailbox was
 read after the send holding less gold than it (`mailMoney`, `mailAt` from
@@ -1166,6 +1172,10 @@ to `STARTER_TEACHES` (6). With none far enough, Show the way says the
 ones seen teach only up to level N. A trainer that stops early no longer
 marks later spells as taught by no trainer. Tested in
 `tools/test_classtraining.lua`.
+A trainer's own level wins (2026-12-19, from Forever's `90cc4f3`): a
+spell the trainer teaches at another level than the shipped list keeps
+that level in `classTrainingData.levels[spellID]` (never rename it;
+`CT.LevelOf`), and waits until the character gets there.
 Skipping a spell (a player asked, the owner said build it,
 2026-10-22): right-click a spell in Equipment's Training drawer to skip
 it, and again to bring it back. Kept account wide in
@@ -2399,6 +2409,25 @@ was off when the box was ticked still goes quiet. Every `PlaySound` and
 `PlaySoundFile` asks `ns.Muted()` first, fallbacks too; a new sound must
 as well. Warnings still show on screen and in chat. Tested in
 `tools/test_housekit.lua`.
+
+## Saved data let go of (2026-12-19, from Forever)
+
+Nothing is pruned by guess. What goes:
+
+- At login, gold notes (`goldSent`, `Funds:TrimSent`) and alt upgrade
+  notes (`upgradeMailed`, `Verdicts:TrimMailed`) past 30 days, which no
+  code reads any more (unclaimed mail went back).
+- On the player's Forget Character on Tradeskills' Characters tab:
+  Tradeskills calls `_G.BlackthornesButler.Jobs:ForgetCharacter(guid)` (in
+  a pcall, its `Recipes:TellButlerForgot`), which drops that GUID's
+  `myCharacters`, `bankCopies`, `classTrainingData.characters` and
+  `.learned`, `goldGoalsData.characters` and its `goldSent`. Skipped spells
+  and settings kept by name stay. It refuses the character playing, and
+  does nothing while `UnitGUID("player")` won't read. Keep the name and
+  `(self, guid)` shape: Tradeskills calls it.
+- Clear Items lets go of gold notes under the GUID as well as the name.
+
+Tested in `tools/test_savecleanup.lua`.
 
 ## Writing for players
 

@@ -1,10 +1,10 @@
 -- The window's key: one entry on the game's Key Bindings page, under the
--- addon's own header, that opens or closes the window the way the slash
+-- addon's own section, that opens or closes the window the way the slash
 -- command on its own does (so with the one window on, this addon's tab).
 -- No key is set for the player.
 --
 -- What must hold:
---   1. Bindings.xml lists the key first, with the addon's header.
+--   1. Bindings.xml lists the key first, in the addon's own section.
 --   2. The header and the key's name are set for the Key Bindings page.
 --   3. Pressing the key runs UI:Toggle, once per press, as the slash does.
 --   4. Before the addon has loaded its window code, a press does nothing
@@ -22,10 +22,10 @@ handle:close()
 local first = xml:match("<Binding%s+[^>]*>")
 suite.check("the window key is the first binding",
     first and first:find('name="BLACKTHORNESBUTLER_TOGGLE"', 1, true) ~= nil, first)
-suite.check("it carries the addon's header",
-    first and first:find('header="BLACKTHORNESBUTLER"', 1, true) ~= nil, first)
-suite.check("no other binding repeats the header",
-    select(2, xml:gsub('header="', "")) == 1)
+suite.check("it sits in the addon's own section",
+    first and first:find('category="BINDING_CATEGORY_BLACKTHORNESBUTLER"', 1, true) ~= nil, first)
+suite.check("no binding draws a blank header row",
+    select(2, xml:gsub('header="', "")) == 0)
 local body = xml:match('<Binding name="BLACKTHORNESBUTLER_TOGGLE"[^>]*>(.-)</Binding>')
 suite.check("the key has a line to run", body and body:find("%S") ~= nil)
 

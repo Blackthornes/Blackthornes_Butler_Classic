@@ -100,14 +100,14 @@ suite.check("Ana's items and gold go together", filled[1] and filled[1].name == 
 -- inbox, or spent, is not counted as sent.
 fake.money = fake.money - 20 * G
 env.Fire("PLAYER_MONEY")
-suite.check("a purse drop alone writes nothing down", ns.db.goldSent == nil or ns.db.goldSent["Ana Ash"] == nil)
+suite.check("a purse drop alone writes nothing down", ns.db.goldSent == nil or ns.db.goldSent["ana"] == nil)
 fake.money = fake.money + 20 * G
 -- The mail goes: on its way, not offered again.
 fake.money = fake.money - 10 * G - Funds.POSTAGE
 env.Fire("PLAYER_MONEY")
 env.Fire("MAIL_SEND_SUCCESS")
-suite.check("seen leaving, it is written down", ns.db.goldSent["Ana Ash"]
-    and ns.db.goldSent["Ana Ash"][1].amount == 10 * G)
+suite.check("seen leaving, it is written down", ns.db.goldSent["ana"]
+    and ns.db.goldSent["ana"][1].amount == 10 * G)
 suite.check("so Ana is not offered it again", Funds:For("Ana Ash") == nil)
 UI.mailButton:GetScript("OnClick")(UI.mailButton)
 suite.check("gold alone is a mail", filled[2] and filled[2].name == "Bob Stone"
@@ -122,8 +122,8 @@ Errands:OnSendMail("Bob Stone", Errands.GOLD_SUBJECT)
 fake.money = fake.money - 45 * G - Funds.POSTAGE
 env.Fire("PLAYER_MONEY")
 env.Fire("MAIL_SEND_SUCCESS")
-suite.check("gold sent alone is written down", ns.db.goldSent["Bob Stone"]
-    and ns.db.goldSent["Bob Stone"][1].amount == 45 * G)
+suite.check("gold sent alone is written down", ns.db.goldSent["bob"]
+    and ns.db.goldSent["bob"][1].amount == 45 * G)
 suite.check("so Bob is not offered it again", Funds:For("Bob Stone") == nil)
 _G.GetSendMailMoney = nil
 Errands.hookedSend = hooked
@@ -140,9 +140,9 @@ holdings[3].goldAt = now + 60
 now = now + 120
 Funds:Changed()
 Funds:Plan()
-suite.check("taken, the note goes", ns.db.goldSent["Ana Ash"] == nil)
+suite.check("taken, the note goes", ns.db.goldSent["ana"] == nil)
 -- Never taken: after 30 days it went back.
-ns.db.goldSent["Bob Stone"] = { { amount = 45 * G, at = now - Funds.KEEP_SENT - 1, before = 5 * G } }
+ns.db.goldSent["bob"] = { { amount = 45 * G, at = now - Funds.KEEP_SENT - 1, before = 5 * G } }
 Funds:Changed()
 suite.check("unclaimed for 30 days, offered again", Funds:For("Bob Stone") ~= nil)
 
@@ -154,20 +154,20 @@ holdings[3].gold, holdings[3].goldAt = 5 * G, now - 60
 holdings[3].mailAt, holdings[3].mailMoney = now - 60, 0
 Funds:Changed()
 Funds:Plan()
-suite.check("an empty mailbox after the send lets the note go", ns.db.goldSent["Ana Ash"] == nil)
+suite.check("an empty mailbox after the send lets the note go", ns.db.goldSent["ana"] == nil)
 ns.db.goldSent["Ana Ash"] = { { amount = 10 * G, at = now - 600, before = 40 * G } }
 holdings[3].mailMoney = 10 * G
 Funds:Changed()
 Funds:Plan()
-suite.check("still in the mailbox, the note stays", ns.db.goldSent["Ana Ash"] ~= nil)
+suite.check("still in the mailbox, the note stays", ns.db.goldSent["ana"] ~= nil)
 holdings[3].mailAt, holdings[3].mailMoney = now - 900, 0
 Funds:Changed()
 Funds:Plan()
-suite.check("a mailbox read before the send says nothing", ns.db.goldSent["Ana Ash"] ~= nil)
+suite.check("a mailbox read before the send says nothing", ns.db.goldSent["ana"] ~= nil)
 holdings[3].clearedAt = now - 30
 Funds:Changed()
 Funds:Plan()
-suite.check("Clear Items after the send lets the note go", ns.db.goldSent["Ana Ash"] == nil)
+suite.check("Clear Items after the send lets the note go", ns.db.goldSent["ana"] == nil)
 holdings[3].mailAt, holdings[3].mailMoney, holdings[3].clearedAt = nil, nil, nil
 suite.check("Taken: a fresh note with nothing new is not taken",
     not Funds.Taken({ gold = 5 * G, goldAt = now - 900 }, 10 * G, now - 600, 40 * G))
@@ -189,8 +189,8 @@ suite.check("his mail is filled", (Errands:FillMail("Bob Stone")))
 Errands:OnSendMail("Bob Stone", Errands.GOLD_SUBJECT)
 env.Fire("MAIL_CLOSED")
 env.Fire("MAIL_SEND_SUCCESS")
-suite.check("closed right after Send: the gold is still written down", ns.db.goldSent and ns.db.goldSent["Bob Stone"]
-    and ns.db.goldSent["Bob Stone"][1].amount == owed)
+suite.check("closed right after Send: the gold is still written down", ns.db.goldSent and ns.db.goldSent["bob"]
+    and ns.db.goldSent["bob"][1].amount == owed)
 suite.check("so Bob is not offered it twice", Funds:For("Bob Stone") == nil)
 -- The same close, but the game says the mail failed: nothing written.
 ns.db.goldSent = nil
@@ -201,7 +201,7 @@ Errands:OnSendMail("Bob Stone", Errands.GOLD_SUBJECT)
 env.Fire("MAIL_CLOSED")
 env.Fire("MAIL_FAILED")
 env.Fire("MAIL_SEND_SUCCESS")
-suite.check("closed after Send and it failed: nothing written", ns.db.goldSent == nil or ns.db.goldSent["Bob Stone"] == nil)
+suite.check("closed after Send and it failed: nothing written", ns.db.goldSent == nil or ns.db.goldSent["bob"] == nil)
 -- Filled but never sent, then the mailbox closed: a mail sent by hand at
 -- the next mailbox is not counted as that gold.
 env.Fire("MAIL_SHOW")
@@ -210,7 +210,7 @@ env.Fire("MAIL_CLOSED")
 env.Fire("MAIL_SHOW")
 Errands:OnSendMail("Bob Stone", "Hello")
 env.Fire("MAIL_SEND_SUCCESS")
-suite.check("filled, closed unsent: a later mail by hand writes nothing", ns.db.goldSent == nil or ns.db.goldSent["Bob Stone"] == nil)
+suite.check("filled, closed unsent: a later mail by hand writes nothing", ns.db.goldSent == nil or ns.db.goldSent["bob"] == nil)
 suite.check("and Bob is still offered it", Funds:For("Bob Stone") ~= nil)
 env.Fire("MAIL_CLOSED")
 _G.GetSendMailMoney = nil

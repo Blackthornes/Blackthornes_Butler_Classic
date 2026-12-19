@@ -18,7 +18,10 @@
 -- Balances are Tradeskills' record of each character's gold (Holdings'
 -- `gold`, `goldAt`), as last seen when that character played, so a row
 -- says how old it is. Gold Butler filled and saw leave the purse is kept
--- in goldSent[full name] = { { amount, at, before } } (never rename it),
+-- in goldSent[character key] = { { amount, at, before, name } } (never
+-- rename it; the key is the character's GUID from Tradeskills or Butler's
+-- own list, so a rename keeps its sends; a note from before 2026-12-15
+-- sits under the full name and moves to the key when next read),
 -- counted toward that character until its own record shows it took the
 -- gold (its gold seen after the send at least `before` plus the amount,
 -- its mailbox read after the send holding less than the amount, or its
@@ -56,6 +59,11 @@ local function Copper(value)
     if not value then return nil end
     value = math.floor(value)
     return value >= 1 and value or nil
+end
+
+local function SameName(a, b)
+    local function Fold(text) return (text:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""):lower()) end
+    return Fold(a) == Fold(b)
 end
 
 local function Now()
@@ -205,11 +213,18 @@ function Funds.Taken(character, amount, at, before)
 end
 
 --- Gold sent to `character` and not yet seen taken, after letting go of
---- sends it has taken or that went back.
+--- sends it has taken or that went back. A note kept under its name (from
+--- before notes were kept by key) is read too and moves to its key.
 function Funds:OnItsWay(character, now)
     local sent = SentTable()
-    local list = sent[character.name]
-    if type(list) ~= "table" then return 0 end
+    local key = Text(character.key)
+    local list = {}
+    for _, slot in ipairs({ key or false, character.name }) do
+        if slot and type(sent[slot]) == "table" then
+            for _, send in ipairs(sent[slot]) do list[#list + 1] = send end
+        end
+    end
+    if #list == 0 then return 0 end
     now = now or Now()
     local kept, total = {}, 0
     for _, send in ipairs(list) do
@@ -221,19 +236,54 @@ function Funds:OnItsWay(character, now)
             end
         end
     end
-    sent[character.name] = #kept > 0 and kept or nil
+    if key and key ~= character.name then sent[character.name] = nil end
+    sent[key or character.name] = #kept > 0 and kept or nil
     return total
 end
 
---- Write down gold that left for `name`.
-function Funds:Sent(name, amount, before)
+--- Write down gold that left for `name` (under `key`, the character's
+--- GUID, when known).
+function Funds:Sent(name, amount, before, key)
     name, amount = Text(name), Copper(amount)
     if not (name and amount) then return end
+    local slot = Text(key) or name
     local sent = SentTable()
-    local list = type(sent[name]) == "table" and sent[name] or {}
-    list[#list + 1] = { amount = amount, at = Now(), before = tonumber(before) }
-    sent[name] = list
+    local list = type(sent[slot]) == "table" and sent[slot] or {}
+    list[#list + 1] = { amount = amount, at = Now(), before = tonumber(before), name = name }
+    sent[slot] = list
     self:Changed()
+end
+
+--- Forget the gold noted on its way to a character: by its key and by
+--- its name (Clear Items, Forget Character).
+function Funds:ForgetSent(key, name)
+    local sent = ns.db and ns.db.goldSent
+    if type(sent) ~= "table" then return end
+    key, name = Text(key), Text(name)
+    for slot in pairs(sent) do
+        if (key and slot == key) or (name and type(slot) == "string" and SameName(slot, name)) then
+            sent[slot] = nil
+        end
+    end
+end
+
+--- Let go of notes too old to be read (unclaimed mail went back by then),
+--- whoever they were for: a character deleted or never played again left
+--- its notes behind for good. Run once at login.
+function Funds:TrimSent(now)
+    local sent = ns.db and ns.db.goldSent
+    if type(sent) ~= "table" then return end
+    now = now or Now()
+    for slot, list in pairs(sent) do
+        local kept = {}
+        if type(list) == "table" then
+            for _, send in ipairs(list) do
+                local at = type(send) == "table" and tonumber(send.at)
+                if at and now - at < self.KEEP_SENT then kept[#kept + 1] = send end
+            end
+        end
+        sent[slot] = #kept > 0 and kept or nil
+    end
 end
 
 --------------------------------------------------------------------------------
@@ -267,7 +317,7 @@ function Funds:Plan()
             local other = training and training:IsOn() and character.key and training:Other(character.key)
             local train = other and other.cost or 0
             if minimum + train > 0 and have < minimum + train then
-                short[#short + 1] = { to = character.name, need = minimum + train - have, have = have,
+                short[#short + 1] = { to = character.name, key = character.key, need = minimum + train - have, have = have,
                     at = character.goldAt, minimum = minimum, sent = sent, train = train > 0 and train or nil }
             end
         end
@@ -328,7 +378,7 @@ end
 function Funds:Filled(name, amount)
     local entry = self:For(name)
     self.waiting = {
-        to = name, amount = amount,
+        to = name, amount = amount, key = entry and entry.key,
         before = entry and entry.have and (entry.have - (entry.sent or 0)) or nil,
     }
 end
@@ -346,7 +396,7 @@ function Funds:MailWent(name, money)
         if money < 1 then return end
         amount = math.min(amount, money)
     end
-    self:Sent(waiting.to, amount, waiting.before)
+    self:Sent(waiting.to, amount, waiting.before, waiting.key)
 end
 
 function Funds:MoneyChanged()
@@ -362,6 +412,7 @@ function Funds:MoneyChanged()
 end
 
 function Funds:OnEnable()
+    self:TrimSent()
     ns.RegisterEvent(self, "PLAYER_MONEY", function() Funds:MoneyChanged() end)
     -- A mail already sent waits for the game's answer past the close
     -- (Errands:SendUnderWay); gold only filled is forgotten.

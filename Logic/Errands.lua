@@ -921,11 +921,22 @@ function Errands:FromBankSlots()
     return slots
 end
 
+--- Is the bank really open? The flag, and the game's bank still shown (it
+--- stays shown under Butler's own bank window): if the close was never
+--- heard, UseContainerItem would wear, eat or open the item instead.
+function Errands:BankShown()
+    if not self.bankOpen then return false end
+    local frame = rawget(_G, "BankFrame")
+    if type(frame) ~= "table" or type(frame.IsShown) ~= "function" then return true end
+    local ok, shown = pcall(frame.IsShown, frame)
+    return not ok or shown == true
+end
+
 --- Move `slots` one at a time with UseContainerItem while the bank stays
 --- open. `full` is said when a stack does not move.
 function Errands:Move(slots, done, full)
     if self.moving then return false, L["Still moving the last ones."] end
-    if not self.bankOpen then return false, L["Open your bank first."] end
+    if not self:BankShown() then return false, L["Open your bank first."] end
     if InCombat() then return false, L["Not in combat."] end
     if #slots == 0 then return false, L["Nothing to move."] end
     if not Items.Resolve("C_Container.UseContainerItem") then return false, L["This game can't move items for Butler."] end
@@ -942,7 +953,7 @@ function Errands:Move(slots, done, full)
     end
 
     local function Next()
-        if not Errands.bankOpen or InCombat() then return Finish() end
+        if not Errands:BankShown() or InCombat() then return Finish() end
         index = index + 1
         local step = slots[index]
         if not step then return Finish(moved == 1 and L.Format("moved %d stack.", moved) or L.Format("moved %d stacks.", moved)) end

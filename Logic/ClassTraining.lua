@@ -153,13 +153,13 @@ end
 --- The account save's table, made when first needed.
 function CT:Data()
     local db = ns.db
-    if not db then return { prices = {}, notTaught = {}, trainers = {}, characters = {}, learned = {}, skipped = {}, skippedLines = {} } end
+    if not db then return { prices = {}, notTaught = {}, trainers = {}, characters = {}, learned = {}, skipped = {}, skippedLines = {}, levels = {} } end
     local data = db.classTrainingData
     if type(data) ~= "table" then
         data = {}
         db.classTrainingData = data
     end
-    for _, key in ipairs({ "prices", "notTaught", "trainers", "characters", "learned", "skipped", "skippedLines" }) do
+    for _, key in ipairs({ "prices", "notTaught", "trainers", "characters", "learned", "skipped", "skippedLines", "levels" }) do
         if type(data[key]) ~= "table" then data[key] = {} end
     end
     return data
@@ -551,9 +551,18 @@ function CT.PriceOf(id, prices)
     return nil, false
 end
 
-local function Spell(entry, prices)
+-- The level a spell is learned at: what a trainer asked when one was seen
+-- (`levels[id]`, only where it differs from the shipped list), else the
+-- list's. Forever teaches some spells later than the list says (Primal
+-- Bite Rank 2 at 50, not 36; 2026-12-16).
+local function LevelOf(entry, levels)
+    return levels and levels[entry[1]] or entry[2]
+end
+CT.LevelOf = LevelOf
+
+local function Spell(entry, prices, levels)
     local cost, guess = CT.PriceOf(entry[1], prices)
-    return { id = entry[1], level = entry[2], rank = entry[3], entry = entry, cost = cost, guess = guess }
+    return { id = entry[1], level = LevelOf(entry, levels), rank = entry[3], entry = entry, cost = cost, guess = guess }
 end
 
 local function Sum(list)
@@ -585,7 +594,7 @@ function CT:Work(player)
     local list = CT.Spells(player.class)
     if type(list) ~= "table" then return plan end
     local data = self:Data()
-    local prices, notTaught = data.prices, data.notTaught
+    local prices, notTaught, levels = data.prices, data.notTaught, data.levels
     -- Spells learned before this one, or trained in the same visit (Train
     -- all learns them in order).
     local will = {}
@@ -606,18 +615,18 @@ function CT:Work(player)
                 will[id] = true
                 local line = byLine[id] and (lineOf[id] or id)
                 if not line then
-                    plan.skipped[#plan.skipped + 1] = Spell(entry, prices)
+                    plan.skipped[#plan.skipped + 1] = Spell(entry, prices, levels)
                 elseif not listed[line] then
                     listed[line] = true
-                    plan.skipped[#plan.skipped + 1] = Spell(entry, prices)
+                    plan.skipped[#plan.skipped + 1] = Spell(entry, prices, levels)
                 end
-            elseif entry[2] <= player.level then
+            elseif LevelOf(entry, levels) <= player.level then
                 local before = entry[6]
                 if not before or will[before] or knownIn[before] then
                     will[id] = true
-                    plan.ready[#plan.ready + 1] = Spell(entry, prices)
+                    plan.ready[#plan.ready + 1] = Spell(entry, prices, levels)
                 end
-            elseif not plan.nextLevel or entry[2] == plan.nextLevel then
+            elseif not plan.nextLevel or LevelOf(entry, levels) == plan.nextLevel then
                 local before = entry[6]
                 -- A later rank of a talent nobody here has is never next.
                 local found = false
@@ -625,8 +634,8 @@ function CT:Work(player)
                     if other[1] == before then found = true break end
                 end
                 if not before or will[before] or found then
-                    plan.nextLevel = entry[2]
-                    plan.next[#plan.next + 1] = Spell(entry, prices)
+                    plan.nextLevel = LevelOf(entry, levels)
+                    plan.next[#plan.next + 1] = Spell(entry, prices, levels)
                 end
             end
         end
@@ -1042,8 +1051,14 @@ function CT:ReadTrainer()
     local listed, upTo, teaches = {}, player.level, 0
     for _, service in ipairs(services) do
         listed[service.entry[1]] = true
-        local level = Number(service.entry[2]) or service.level
+        -- The trainer's own level wins, and is kept.
+        local level = service.level or Number(service.entry[2])
         if level and level > teaches then teaches = level end
+        if service.level and service.level ~= service.entry[2] then
+            data.levels[service.entry[1]] = service.level
+        else
+            data.levels[service.entry[1]] = nil
+        end
         data.notTaught[service.entry[1]] = nil
         if service.cost and service.cost >= 0 then data.prices[service.entry[1]] = service.cost end
     end
@@ -1055,7 +1070,7 @@ function CT:ReadTrainer()
     local classList = CT.Spells(player.class) or {}
     local knownIn = self.KnownIn(classList)
     for _, entry in ipairs(classList) do
-        if entry[2] <= upTo and not listed[entry[1]] and RaceOK(entry, player.race)
+        if LevelOf(entry, data.levels) <= upTo and not listed[entry[1]] and RaceOK(entry, player.race)
             and not knownIn[entry[1]] then
             data.notTaught[entry[1]] = true
         end
@@ -1098,7 +1113,8 @@ function CT:Buyable()
         end
     end
     table.sort(list, function(a, b)
-        if a.entry[2] ~= b.entry[2] then return a.entry[2] < b.entry[2] end
+        local la, lb = a.level or a.entry[2], b.level or b.entry[2]
+        if la ~= lb then return la < lb end
         return (a.cost or 0) < (b.cost or 0)
     end)
     return list

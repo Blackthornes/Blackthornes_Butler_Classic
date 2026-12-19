@@ -356,6 +356,7 @@ BagWindow.KEY_BUTTON = "BlackthornesButlerBagsKey"
 BagWindow.BINDING = "CLICK " .. BagWindow.KEY_BUTTON .. ":LeftButton"
 BagWindow.KEY_NAME = L["Butler Bags"]
 _G.BINDING_HEADER_BLACKTHORNESBUTLER = L["Blackthornes Butler"]
+_G.BINDING_CATEGORY_BLACKTHORNESBUTLER = _G.BINDING_HEADER_BLACKTHORNESBUTLER
 _G["BINDING_NAME_" .. BagWindow.BINDING] = BagWindow.KEY_NAME
 
 local KEY_BODY = [[
@@ -1488,8 +1489,13 @@ end
 BagWindow.newShown = {}
 
 --- Something moved: draw again, once, in a moment. `now` draws at once.
-function BagWindow:Changed(now)
-    if not self:IsShown() then return self:PrepareSoon() end
+--- `ids` ([itemID] = true): only these items moved, so the closed window
+--- is laid out again only when the bags hold one of them.
+function BagWindow:Changed(now, ids)
+    if not self:IsShown() then
+        if type(ids) == "table" and not self.Holds(ids) then return end
+        return self:PrepareSoon()
+    end
     if now then return self:Draw() end
     if self.drawSoon then return end
     self.drawSoon = true
@@ -1778,6 +1784,14 @@ end
 --- Something changed while the window was closed: lay it out a little
 --- later, once for a burst. A fight starting first does it then.
 BagWindow.PREPARE_DELAY = 1
+--- Do the bags hold any of these items ([itemID] = true)?
+function BagWindow.Holds(ids)
+    for itemID in pairs(ids) do
+        if ns.Bags:Carried(itemID) > 0 then return true end
+    end
+    return false
+end
+
 function BagWindow:PrepareSoon()
     if not (self.frame and (self.secured or self.keyReady)) then return end
     self.prepared = false
@@ -1920,9 +1934,19 @@ function BagWindow:OnEnable()
         if BagWindow.prepareSoon or BagWindow.prepared == false then BagWindow:Prepare() end
         if BagWindow.sortButton then BagWindow:UpdateFoot() end
     end)
-    for _, event in ipairs({ "MAIL_SHOW", "MAIL_CLOSED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_MONEY" }) do
+    for _, event in ipairs({ "MAIL_SHOW", "MAIL_CLOSED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED" }) do
         ns.RegisterEvent(self, event, function() C_Timer.After(0.1, function() BagWindow:Changed() end) end)
     end
+    -- Gold moves only the gold line, and only while the window shows: the
+    -- closed window is never laid out again for it (speed check, 2026-12-15).
+    ns.RegisterEvent(self, "PLAYER_MONEY", function()
+        if BagWindow.footSoon then return end
+        BagWindow.footSoon = true
+        C_Timer.After(0.1, function()
+            BagWindow.footSoon = false
+            if BagWindow:IsShown() and BagWindow.sortButton then BagWindow:UpdateFoot() end
+        end)
+    end)
 end
 
 ns.RegisterCommand("bags", L["open your bags in Butler's bag window, or turn it on or off (bags on|off)"], function(rest)

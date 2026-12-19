@@ -423,6 +423,64 @@ function Jobs:Ignore(name)
     if ns.UI and ns.UI.IsShown and ns.UI:IsShown() then ns.UI:Refresh(true) end
 end
 
+--- The key (GUID) Tradeskills or Butler's own list has for a full name,
+--- or nil. One match only: two records of that name answer nil.
+function Jobs.KeyFor(full)
+    if type(full) ~= "string" then return nil end
+    local list = ns.Errands and ns.Errands.Holdings and ns.Errands:Holdings()
+    if not list then list = ns.MailFill and ns.MailFill:Holdings() end
+    local found
+    for _, entry in ipairs(list or {}) do
+        local key = type(entry) == "table" and type(entry.key) == "string" and entry.key ~= "" and entry.key
+        if key and (Jobs.SameName(entry.name or "", full) or Jobs.SameName(entry.short or "", full)) then
+            if found and found ~= key then return nil end
+            found = key
+        end
+    end
+    return found
+end
+
+--- Forget Character (Tradeskills' Characters tab, 2026-12-15): the player
+--- said this character is gone, so what Butler keeps under its GUID goes
+--- too: its name in Butler's list, its bank copy, its class training
+--- record and spells the trainer said it knew, gold on its way to it, and
+--- what was sent to it to break. Skipped spells stay (the player's own
+--- picks), and so does every setting kept by name. Never the character
+--- playing, and nothing at all while the client won't say who is playing.
+-- @return true when the GUID was forgotten, else false and why
+function Jobs:ForgetCharacter(guid)
+    if type(guid) ~= "string" or guid == "" then return false, "unknown" end
+    local db = ns.db
+    if not db then return false, "unknown" end
+    local me = ns.KeepHere and ns.KeepHere.PlayerGUID and ns.KeepHere.PlayerGUID()
+    if not me then return false, "unsure" end
+    if guid == me then return false, "playing" end
+    local function Drop(tbl)
+        if type(tbl) == "table" and tbl[guid] ~= nil then tbl[guid] = nil return true end
+        return false
+    end
+    local mine = type(db.myCharacters) == "table" and db.myCharacters[guid]
+    local name = type(mine) == "table" and type(mine.name) == "string" and mine.name or nil
+    Drop(db.myCharacters)
+    Drop(db.bankCopies)
+    Drop(db.sentToDisenchant)
+    local training = db.classTrainingData
+    if type(training) == "table" then
+        Drop(training.characters)
+        Drop(training.learned)
+    end
+    -- Its gold goals note (All Characters listed it after the forget).
+    local goals = db.goldGoalsData
+    if type(goals) == "table" then Drop(goals.characters) end
+    if ns.GoldGoals and ns.GoldGoals.Changed then pcall(ns.GoldGoals.Changed, ns.GoldGoals) end
+    if ns.Funds and ns.Funds.ForgetSent then ns.Funds:ForgetSent(guid) end
+    if ns.ClassTraining and ns.ClassTraining.Changed then ns.ClassTraining:Changed() end
+    if ns.Funds and ns.Funds.Changed then ns.Funds:Changed() end
+    if ns.Verdicts then ns.Verdicts:Changed(true) end
+    self:Changed()
+    return true, name
+end
+
 --- Clear Items (a player's report, the owner said build it, 2026-11-10):
 --- Tradeskills forgets that character's saved bags, bank, mail and gold,
 --- and the gold Butler noted on its way to them goes too. Never the
@@ -433,11 +491,9 @@ function Jobs:ClearItems(name)
     if Jobs.IsPlaying(name) then return false, "playing" end
     local ok, full = ns.Sisters:ClearHoldings(name)
     if not ok then return false, full end
-    local sent = ns.db and ns.db.goldSent
-    if type(sent) == "table" then
-        for kept in pairs(sent) do
-            if kept == name or kept == full or Jobs.SameName(kept, full) then sent[kept] = nil end
-        end
+    if ns.Funds and ns.Funds.ForgetSent then
+        ns.Funds:ForgetSent(Jobs.KeyFor(full), name)
+        ns.Funds:ForgetSent(nil, full)
     end
     ns.Print(L.Format("Cleared saved items for %s.", full))
     if ns.Everyone and ns.Everyone.Changed then ns.Everyone:Changed() end
