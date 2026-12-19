@@ -4,9 +4,15 @@
 --
 -- What must hold:
 --   1. With the set's copy worn, a bag copy is judged like any other item.
---   2. The set's own copy in the bags is still Keep.
---   3. A set copy the game can't find, or a client that won't say where,
---      still keeps every copy.
+--   2. With none worn, the set's total is kept: one bag copy for a set
+--      that uses one (we can't tell which is the set's without asking
+--      where it is, which crashed the game on a Mac, so the first in bag
+--      order stays and the extra can go).
+--   3. A set that holds two of the item keeps a bag copy while only one
+--      is worn.
+--   4. Two sets that each use the item keep a copy each (bug hunt
+--      2026-12-15: wearing the Tank set, the DPS set's own copy in the
+--      bags was sold).
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("setcopy")
@@ -16,19 +22,14 @@ env.FakeBags({
     { bag = 0, slot = 1, id = 4253, name = "Toughened Leather Gloves", quality = 2, price = 400 },
     { bag = 0, slot = 2, id = 4253, name = "Toughened Leather Gloves", quality = 2, price = 400 },
 })
--- Packed spots as the game keeps them: worn on the hands, or bag 0 slot 2.
-local WORN, INBAG = 0x00100000 + 10, 0x00300000 + 2
-local spots = { [10] = WORN }
+local worn = { [10] = 4253 }
+GetInventoryItemID = function(unit, slot) return unit == "player" and worn[slot] or nil end
+local setItems = { [10] = 4253 }
 C_EquipmentSet = {
     GetEquipmentSetIDs = function() return { 3 } end,
     GetEquipmentSetInfo = function(id) return id == 3 and "Tank" or nil end,
-    GetItemIDs = function(id) return id == 3 and { [10] = 4253 } or {} end,
-    GetItemLocations = function() return spots end,
+    GetItemIDs = function(id) return id == 3 and setItems or {} end,
 }
-EquipmentManager_UnpackLocation = function(location)
-    if location == WORN then return true, false, false, false, 10, nil end
-    if location == INBAG then return true, false, true, false, 2, 0 end
-end
 env.Enable(ns)
 local Verdicts = ns.Verdicts
 local SET_WORDS = "In your Tank equipment set"
@@ -46,24 +47,44 @@ suite.check("with the set's pair worn, a bag pair is not held for the set",
 suite.check("nor the other bag pair", Why(2) ~= SET_WORDS, tostring(Why(2)))
 
 -- 2.
-spots = { [10] = INBAG }
+worn = {}
 Again()
-suite.check("the set's own pair in the bags is still kept", Why(2) == SET_WORDS, tostring(Why(2)))
-suite.check("the other pair is not", Why(1) ~= SET_WORDS, tostring(Why(1)))
+suite.check("with none worn, the first bag pair is kept", Why(1) == SET_WORDS, tostring(Why(1)))
+suite.check("the second is past the set's total", Why(2) ~= SET_WORDS, tostring(Why(2)))
 
 -- 3.
-spots = { [10] = -1 }
+worn = { [11] = 4253 }
+setItems = { [11] = 4253, [12] = 4253 }
 Again()
-suite.check("a set pair the game can't find keeps every pair", Why(1) == SET_WORDS, tostring(Why(1)))
-spots = { [10] = WORN }
-EquipmentManager_UnpackLocation = nil
+suite.check("a set needing two keeps a bag copy while one is worn", Why(1) == SET_WORDS, tostring(Why(1)))
+worn = { [11] = 4253, [12] = 4253 }
 Again()
-suite.check("a client that won't say where keeps every pair", Why(1) == SET_WORDS, tostring(Why(1)))
-EquipmentManager_GetLocationData = function(location)
-    if location == WORN then return { isPlayer = true, isBags = false, slot = 10 } end
-end
-Again()
-suite.check("the newer helper reads it worn too", Why(1) ~= SET_WORDS, tostring(Why(1)))
+suite.check("with both worn, a bag copy is free", Why(1) ~= SET_WORDS, tostring(Why(1)))
 
-C_EquipmentSet, EquipmentManager_GetLocationData = nil, nil
+-- 4.
+local sets = { [1] = { [10] = 4253 }, [2] = { [10] = 4253 } }
+C_EquipmentSet = {
+    GetEquipmentSetIDs = function() return { 1, 2 } end,
+    GetEquipmentSetInfo = function(id) return id == 1 and "Tank" or "DPS" end,
+    GetItemIDs = function(id) return sets[id] or {} end,
+}
+local function SetWhy(slot) return select(2, Verdicts:Judge(ns.Bags.ReadSlot(0, slot))) or "" end
+worn = { [10] = 4253 }
+Again()
+suite.check("two sets, one worn: the other set's bag copy is kept",
+    SetWhy(1):find("equipment set") ~= nil, SetWhy(1))
+suite.check("two sets, one worn: a third copy can go",
+    SetWhy(2):find("equipment set") == nil, SetWhy(2))
+worn = {}
+Again()
+suite.check("two sets, none worn: both bag copies are kept",
+    SetWhy(1):find("equipment set") ~= nil and SetWhy(2):find("equipment set") ~= nil,
+    SetWhy(1) .. " / " .. SetWhy(2))
+sets[2] = { [11] = 99 }
+worn = { [10] = 4253 }
+Again()
+suite.check("once the second set drops it, the bag copy is free",
+    SetWhy(1):find("equipment set") == nil, SetWhy(1))
+
+C_EquipmentSet, GetInventoryItemID = nil, nil
 suite.done()
