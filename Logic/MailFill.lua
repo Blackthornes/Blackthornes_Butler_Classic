@@ -545,6 +545,13 @@ function MailFill:Fill(to, items, money, onDone)
     end
 
     local function SplitThenAttach(step)
+        -- The bags moved since the plan: a stack that is no longer this
+        -- item, or no longer bigger than the part, is never split.
+        local heldID, heldCount = SlotHolds(step.bag, step.slot)
+        if heldID ~= step.itemID or (heldCount or 0) <= step.count then
+            leftOver = leftOver + 1
+            return Next()
+        end
         local toBag, toSlot = EmptyBagSlot(reserved, step)
         if not toBag then
             MailFill.splitBlocked = true

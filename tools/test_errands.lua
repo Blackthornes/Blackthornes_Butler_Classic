@@ -340,6 +340,15 @@ suite.check("a full bank stops and says so", ok and env.ChatText():find("bank is
 suite.check("and the cloth stays", fake.bags[0][3] ~= nil)
 bankFull = false
 
+-- The bank shut with no word from the game (speed check, 2026-12-15): the
+-- flag still says open, but nothing is used, or it would be worn or eaten.
+_G.BankFrame = env.Stub({ _shown = false })
+used = {}
+ok, why = Errands:MoveToBank()
+suite.check("a bank the game no longer shows: nothing moves", not ok and #used == 0, table.concat(used, ","))
+suite.check("and it says to open the bank", why == "Open your bank first.", tostring(why))
+_G.BankFrame = nil
+
 -- Not in combat.
 _G.InCombatLockdown = function() return true end
 ok, why = Errands:MoveToBank()
