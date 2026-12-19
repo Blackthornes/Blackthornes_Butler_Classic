@@ -301,8 +301,12 @@ the player's characters from Butler's own notes. Mail rules only send to
 characters on this realm and side (`Everyone.SameSide`, Classic's own).
 Item rows take Shift-click (link in chat) and Ctrl-click (try on), and
 "Open or close the window" is a key binding with no key set
-(`Bindings.xml`). Tested in `tools/test_mailfill.lua`,
-`tools/test_itemclicks.lua` and `tools/test_windowkey.lua`.
+(`Bindings.xml`). Each key sits in Butler's own section of the Key
+Bindings page (category `BINDING_CATEGORY_BLACKTHORNESBUTLER`, titled by
+that global, no `header=`; 2026-12-19, from Forever's `6ddb3eb`, the same
+form as Equipment, Pets and Farmer Classic). Tested in
+`tools/test_mailfill.lua`, `tools/test_itemclicks.lua`,
+`tools/test_windowkey.lua` and `tools/test_keysections.lua`.
 
 ## Wait for a better price
 

@@ -3104,6 +3104,7 @@ end
 -- No key is set for the player. It does what /bbutler on its own does, so
 -- with the one window on it opens or closes this addon's tab.
 _G.BINDING_HEADER_BLACKTHORNESBUTLER = L["Blackthornes Butler"]
+_G.BINDING_CATEGORY_BLACKTHORNESBUTLER = _G.BINDING_HEADER_BLACKTHORNESBUTLER
 _G.BINDING_NAME_BLACKTHORNESBUTLER_TOGGLE = L["Open or close the window"]
 
 function UI:Toggle()

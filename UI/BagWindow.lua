@@ -356,6 +356,7 @@ BagWindow.KEY_BUTTON = "BlackthornesButlerBagsKey"
 BagWindow.BINDING = "CLICK " .. BagWindow.KEY_BUTTON .. ":LeftButton"
 BagWindow.KEY_NAME = L["Butler Bags"]
 _G.BINDING_HEADER_BLACKTHORNESBUTLER = L["Blackthornes Butler"]
+_G.BINDING_CATEGORY_BLACKTHORNESBUTLER = _G.BINDING_HEADER_BLACKTHORNESBUTLER
 _G["BINDING_NAME_" .. BagWindow.BINDING] = BagWindow.KEY_NAME
 
 local KEY_BODY = [[

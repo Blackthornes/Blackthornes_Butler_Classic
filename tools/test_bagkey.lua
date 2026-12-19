@@ -64,8 +64,8 @@ do
     if file then file:close() end
     suite.check("Bindings.xml names the key's button",
         text:find('name="CLICK BlackthornesButlerBagsKey:LeftButton"', 1, true) ~= nil)
-    suite.check("under the Blackthornes Butler header",
-        text:find('header="BLACKTHORNESBUTLER"', 1, true) ~= nil)
+    suite.check("in the Blackthornes Butler section",
+        text:find('category="BINDING_CATEGORY_BLACKTHORNESBUTLER"', 1, true) ~= nil)
     suite.check("the header has its name", _G.BINDING_HEADER_BLACKTHORNESBUTLER == "Blackthornes Butler")
     suite.check("the key has its name",
         _G["BINDING_NAME_CLICK BlackthornesButlerBagsKey:LeftButton"] == "Butler Bags")
