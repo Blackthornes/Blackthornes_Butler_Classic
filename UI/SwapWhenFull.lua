@@ -260,6 +260,14 @@ function Swap:Take()
         self:Changed()
         return false
     end
+    -- Never destroy what the player just marked Keep, or anything Butler
+    -- would no longer throw out: the verdict is asked again here too.
+    local from = loot.quest and self.QUEST_FROM or ns.Trash.FROM
+    local verdict = ns.Verdicts:VerdictOf(now)
+    if not (verdict and from[verdict]) then
+        self:Changed()
+        return false
+    end
     local names = { "C_Container.PickupContainerItem", "PickupContainerItem" }
     ns.Items.Call(names, entry.bag, entry.slot)
     -- Destroy only what is really on the cursor: the item the popup named.
