@@ -1103,6 +1103,7 @@ end
 function Verdicts:OnEnable()
     ns.RegisterEvent(self, "EQUIPMENT_SETS_CHANGED", function() Verdicts:SetsChanged() end)
     ns.RegisterEvent(self, "AUCTION_HOUSE_CLOSED", function() Verdicts:ClearSellAnyway() end)
+    self:TrimMailed()
 end
 
 --------------------------------------------------------------------------------
@@ -1395,6 +1396,18 @@ local function Mailed()
     if not ns.db then return {} end
     if type(ns.db.upgradeMailed) ~= "table" then ns.db.upgradeMailed = {} end
     return ns.db.upgradeMailed
+end
+
+--- Let go of upgrade notes past MAILED_KEEP, which are never read again
+--- (an alt deleted or never played left them for good). Run at login.
+function Verdicts:TrimMailed(now)
+    local mailed = ns.db and ns.db.upgradeMailed
+    if type(mailed) ~= "table" then return end
+    now = now or time()
+    for itemID, sent in pairs(mailed) do
+        local at = type(sent) == "table" and tonumber(sent.at)
+        if not (at and now - at < self.MAILED_KEEP) then mailed[itemID] = nil end
+    end
 end
 
 --- How many more of `itemID` the alt `to` wants as an upgrade: what it
