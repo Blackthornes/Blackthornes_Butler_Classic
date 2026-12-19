@@ -791,8 +791,10 @@ of the window (with how old each balance is), and `Errands:Recipients`
 gives each its `money`, which Fill mail passes to Tradeskills'
 `FillMail(name, items, money)`: with that character's items, or gold
 alone. The player presses Send. Gold Butler filled and then saw leave the
-purse (`Funds:Filled`, `PLAYER_MONEY`) is kept in `goldSent[full name]`
-(never rename it) and counted toward that character until its own record
+purse (`Funds:Filled`, `PLAYER_MONEY`) is kept in `goldSent[key]`
+(never rename it; the key is the character's GUID from `Holdings()`, so a
+rename keeps it, with `name` on each note; a note kept under the full name
+before 2026-12-19 is read too and moves to the GUID in `Funds:OnItsWay`) and counted toward that character until its own record
 shows it took it, or 30 days pass (unclaimed mail goes back), so it is
 never sent twice; a note also goes once that character's mailbox was
 read after the send holding less gold than it (`mailMoney`, `mailAt` from
@@ -2399,6 +2401,25 @@ was off when the box was ticked still goes quiet. Every `PlaySound` and
 `PlaySoundFile` asks `ns.Muted()` first, fallbacks too; a new sound must
 as well. Warnings still show on screen and in chat. Tested in
 `tools/test_housekit.lua`.
+
+## Saved data let go of (2026-12-19, from Forever)
+
+Nothing is pruned by guess. What goes:
+
+- At login, gold notes (`goldSent`, `Funds:TrimSent`) and alt upgrade
+  notes (`upgradeMailed`, `Verdicts:TrimMailed`) past 30 days, which no
+  code reads any more (unclaimed mail went back).
+- On the player's Forget Character on Tradeskills' Characters tab:
+  Tradeskills calls `_G.BlackthornesButler.Jobs:ForgetCharacter(guid)` (in
+  a pcall, its `Recipes:TellButlerForgot`), which drops that GUID's
+  `myCharacters`, `bankCopies`, `classTrainingData.characters` and
+  `.learned`, `goldGoalsData.characters` and its `goldSent`. Skipped spells
+  and settings kept by name stay. It refuses the character playing, and
+  does nothing while `UnitGUID("player")` won't read. Keep the name and
+  `(self, guid)` shape: Tradeskills calls it.
+- Clear Items lets go of gold notes under the GUID as well as the name.
+
+Tested in `tools/test_savecleanup.lua`.
 
 ## Writing for players
 

@@ -469,6 +469,10 @@ function Jobs:ForgetCharacter(guid)
         Drop(training.characters)
         Drop(training.learned)
     end
+    -- Its gold goals note (All Characters listed it after the forget).
+    local goals = db.goldGoalsData
+    if type(goals) == "table" then Drop(goals.characters) end
+    if ns.GoldGoals and ns.GoldGoals.Changed then pcall(ns.GoldGoals.Changed, ns.GoldGoals) end
     if ns.Funds and ns.Funds.ForgetSent then ns.Funds:ForgetSent(guid) end
     if ns.ClassTraining and ns.ClassTraining.Changed then ns.ClassTraining:Changed() end
     if ns.Funds and ns.Funds.Changed then ns.Funds:Changed() end
