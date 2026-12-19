@@ -73,6 +73,12 @@ GG.RIDING = {
 }
 -- Classic's riding skills by race; any of them counts as the first.
 GG.RACE_RIDING = { 824, 825, 826, 828, 10861, 10906, 10907, 18995 }
+-- Class mounts. A paladin or warlock who knows one gets Apprentice Riding
+-- free from a class trainer (hotfix of 2026-12-18), so it costs no gold.
+GG.CLASS_MOUNTS = {
+    PALADIN = { 13819, 23214, 34769, 34767 },
+    WARLOCK = { 5784, 23161 },
+}
 
 GG.ICONS = {
     class = [[Interface\Icons\INV_Misc_Book_09]],
@@ -479,9 +485,17 @@ function GG.RidingSkill()
     return best
 end
 
+local function FreeApprentice()
+    local _, class = Call("UnitClass", "player")
+    local mounts = GG.CLASS_MOUNTS[Text(class) or ""]
+    return mounts ~= nil and KnowsAny(mounts)
+end
+
 function GG:NextRiding(cap)
     local index = 1
     if KnowsAny(self.RIDING[1].spells) or KnowsAny(self.RACE_RIDING) then index = 2 end
+    -- Free from the class trainer: the next one to save for is Journeyman.
+    if index == 1 and FreeApprentice() then index = 2 end
     if index == 2 and KnowsAny(self.RIDING[2].spells) then return nil end
     local skill = GG.RidingSkill()
     if skill and skill >= 150 then return nil end
