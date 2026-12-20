@@ -1388,3 +1388,6 @@ L["Skipped:"] = "已跳过："
 L["Bring Back"] = "恢复"
 L["Skips every rank, now and later."] = "跳过所有等级，现在和以后。"
 L["Right-click to skip a spell."] = "右键点击可以跳过法术。"
+
+L["Keep What I Buy Back:"] = "保留我购回的物品："
+L["Items you buy back from a vendor are kept from then on."] = "你从商人那里购回的物品以后都会保留。"

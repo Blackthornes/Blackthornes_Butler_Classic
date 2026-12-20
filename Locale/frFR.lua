@@ -1390,3 +1390,6 @@ L["Skipped:"] = "Ignorés :"
 L["Bring Back"] = "Rétablir"
 L["Skips every rank, now and later."] = "Ignore tous les rangs, maintenant et plus tard."
 L["Right-click to skip a spell."] = "Clic droit pour ignorer un sort."
+
+L["Keep What I Buy Back:"] = "Garder ce que je rachète :"
+L["Items you buy back from a vendor are kept from then on."] = "Ce que tu rachètes à un marchand est gardé ensuite."

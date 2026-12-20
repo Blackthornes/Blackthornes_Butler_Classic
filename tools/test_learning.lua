@@ -105,6 +105,19 @@ suite.check("Butler's own sale is not a hand sale",
     not (ns.db.learnTally and ns.db.learnTally.sells and ns.db.learnTally.sells[201]))
 suite.check("Butler remembers what it sold this visit", Selling.soldIDs[201] == true)
 
+-- Keep What I Buy Back starts off: a buyback teaches nothing, so a
+-- player who sells in bulk and buys some back still sees prices.
+suite.check("learning keeps from buybacks starts off", ns.db.learnBuybacks ~= true)
+_G.BuybackItem(1)
+suite.check("with it off, a buyback teaches nothing", Learning:Get(201) == nil)
+
+-- Sell it again and turn the switch on: a buyback keeps it as before.
+Selling:Update()
+button:GetScript("PreClick")(button)
+_G.C_Container.UseContainerItem(0, 1)
+button:GetScript("PostClick")(button)
+env.Fire("MERCHANT_UPDATE")
+ns.db.learnBuybacks = true
 _G.BuybackItem(1)
 suite.check("buying it back teaches Butler to keep it", Learning:Get(201) == "keep")
 local verdict, reason = Judge(0, 1)

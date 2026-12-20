@@ -378,6 +378,11 @@ local DEFAULTS = {
     -- in learned and learnTally, made when first needed; never rename them.
     learn = true,
 
+    -- A buyback after Butler's Sell button teaches a keep only while this
+    -- is on (Logic/Learning.lua, asked 2026-12-20, off unless turned on).
+    -- Never rename it.
+    learnBuybacks = false,
+
     -- At the auction house, each item an open quest needs gets a row with
     -- its price and a Buy button (Logic/QuestBuy.lua, a player asked, the
     -- owner said yes 2026-10-18, off unless ticked). Never rename it.

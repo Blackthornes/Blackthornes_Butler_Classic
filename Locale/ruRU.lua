@@ -1345,3 +1345,6 @@ L["Skipped:"] = "Пропущено:"
 L["Bring Back"] = "Вернуть"
 L["Skips every rank, now and later."] = "Пропускает все ранги, сейчас и потом."
 L["Right-click to skip a spell."] = "Правый щелчок: пропустить заклинание."
+
+L["Keep What I Buy Back:"] = "Оставлять то, что я выкупаю:"
+L["Items you buy back from a vendor are kept from then on."] = "Что ты выкупаешь у торговца, с тех пор остаётся у тебя."
