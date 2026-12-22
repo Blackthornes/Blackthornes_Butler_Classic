@@ -1368,9 +1368,9 @@ local function PlainButton(index)
         elseif item.itemID then
             pcall(GameTooltip.SetItemByID, GameTooltip, item.itemID)
         end
-        for _, holder in ipairs(item.holders or {}) do
-            local line = ns.Everyone.Where(holder)
-            if line then GameTooltip:AddLine(line, 1, 1, 1, true) end
+        -- Who has it is already on the tooltip with Who Has It on.
+        for _, holder in ipairs(not ns.WhoHas:Enabled() and item.holders or {}) do
+            GameTooltip:AddDoubleLine(holder.character.short, ns.Everyone.Where(holder), 1, 1, 1, 1, 1, 1)
         end
         GameTooltip:Show()
     end)

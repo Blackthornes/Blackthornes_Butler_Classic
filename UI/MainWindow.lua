@@ -708,8 +708,9 @@ function UI.UpdateQuestBuyRow(row, data)
     row.name:SetText(ns.Jobs.ItemName(item.itemID))
     local text, money = ns.QuestBuy:Text(item)
     row.reason:SetText(text)
-    row.worth:SetText(money and Items.FormatMoney(money) or "")
     local label, tip = ns.QuestBuy:Button(item)
+    -- The button sits where the price goes, and the words say the price.
+    row.worth:SetText(money and not label and Items.FormatMoney(money) or "")
     if label then
         row.action:SetText(label)
         row.action.tooltipText = tip
@@ -2341,7 +2342,7 @@ function UI:Refresh(force)
         ns.Quests and ns.Quests.version or 0,
         tostring(ns.Quests and ns.Quests.auctionOpen), ns.ClassTraining and ns.ClassTraining.version or 0,
         ns.Bags.version, ns.Verdicts.version, ns.Verdicts.forgot or 0,
-        ns.Funds and ns.Funds.version or 0, ns.Jobs and ns.Jobs.version or 0, tostring(ns.Errands.mailOpen),
+        ns.Funds and ns.Funds.version or 0, ns.Jobs and ns.Jobs.version or 0, tostring(ns.Errands.mailOpen) .. tostring(ns.Errands.bankOpen),
         tostring(ns.Selling and ns.Selling.merchantOpen), tostring(ns.Ammo and ns.Ammo.offerKey),
         ns.Jobs and ns.Jobs.vendorKey or "", search)
     if force or key ~= self.drawnKey then
@@ -2793,6 +2794,8 @@ function UI:AtPlace(place)
             self.openedFor = place
         end
         ns.Errands:TellTradeskills()
+        -- The Right Now card says what can be done here.
+        self:Refresh()
         return self:UpdateErrands()
     end
     local setting = place == "mail" and "openAtMailbox" or "openAtBank"
@@ -2814,6 +2817,7 @@ function UI:LeftPlace(place)
         self.closingByItself = true
         self:Hide()
     else
+        self:Refresh()
         self:UpdateErrands()
     end
 end

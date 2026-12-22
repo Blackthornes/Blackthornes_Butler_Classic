@@ -869,10 +869,10 @@ function Jobs:Lines()
     local quest = ns.Quests and ns.Quests:Step()
     if quest then
         rows[#rows + 1] = { type = "job", step = quest }
-        -- At the auction house, a row an item with its own Buy (Logic/QuestBuy.lua).
-        if ns.QuestBuy then
-            for _, row in ipairs(ns.QuestBuy:Rows(quest)) do rows[#rows + 1] = row end
-        end
+    end
+    -- At the auction house, a row an item with its own Buy (Logic/QuestBuy.lua).
+    if ns.QuestBuy then
+        for _, row in ipairs(ns.QuestBuy:Rows()) do rows[#rows + 1] = row end
     end
     -- At a vendor with something for the queue, a Buy row even when no
     -- step here names a vendor material, since Tradeskills' own button
