@@ -396,10 +396,15 @@ plan = Jobs:Plan()
 suite.check("its line is gone", #plan.others == 1 and plan.others[1].name == "Cy Waiting")
 suite.check("and it is no longer next", plan.nextJob.name == "Cy Waiting")
 suite.check("the queue itself is untouched", #Jobs:Read() == 3)
+env.chat = {}
 UI:Clicked(rows[1], "RightButton")
 UI.menu.ignoreJobs:GetScript("OnClick")(UI.menu.ignoreJobs)
 plan = Jobs:Plan()
 suite.check("this character's own steps can go too", plan.here == nil)
+Jobs:Changed()
+Jobs:Read()
+suite.check("putting them away isn't being done (bug check, 2026-12-25)",
+    env.ChatText():find("everything here", 1, true) == nil, env.ChatText())
 env.Fire("PLAYER_ENTERING_WORLD", false, true)
 suite.check("a reload keeps them away", Jobs:Ignored("Ana Blackthorne"))
 _G.UnitName = function() return "Blackthornes Wither" end

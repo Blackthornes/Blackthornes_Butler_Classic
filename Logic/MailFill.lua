@@ -531,6 +531,9 @@ function MailFill:Fill(to, items, money, onDone)
                 return Finish()
             end
             attached = attached + 1
+        else
+            -- The game would not let go of the stack (a locked slot).
+            leftOver = leftOver + 1
         end
         C_Timer.After(MailFill.ATTACH_STEP, function()
             -- More in the mail than asked for: never send it.

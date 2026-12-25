@@ -601,11 +601,21 @@ end
 -- Every character
 --------------------------------------------------------------------------------
 
+--- A character's whole name, as Butler wrote it down for the mail
+--- (Logic/MailFill.lua), or nil. The game's own "player" name is the first
+--- name alone on Forever.
+function GG.NameOf(guid)
+    local written = ns.db and ns.db.myCharacters
+    local record = guid and type(written) == "table" and written[guid]
+    return type(record) == "table" and Text(record.name) or nil
+end
+
 --- Write down this character's goals for All characters, only when they
 --- changed.
 function GG:Note(result)
     local guid = Text(Call("UnitGUID", "player"))
     if not guid then return end
+    local name = GG.NameOf(guid) or Text(Call("UnitName", "player"))
     local goals = {}
     for _, goal in ipairs(result.goals) do
         goals[#goals + 1] = { kind = goal.kind, cost = goal.cost or 0, level = goal.level, label = goal.label }
@@ -618,7 +628,11 @@ function GG:Note(result)
     -- the client leaves blank keeps the one written before.
     local realm = Text(Call("GetRealmName")) or (type(old) == "table" and Text(old.realm)) or nil
     local faction = Text((Call("UnitFactionGroup", "player"))) or (type(old) == "table" and Text(old.faction)) or nil
-    local same = type(old) == "table" and old.level == result.level and old.money == result.purse
+    -- The first name alone (the last name not read yet) never takes the
+    -- place of the whole one.
+    local before = type(old) == "table" and Text(old.name) or nil
+    if before and (not name or before:sub(1, #name + 1) == name .. " ") then name = before end
+    local same = type(old) == "table" and before == name and old.level == result.level and old.money == result.purse
         and old.realm == realm and old.faction == faction
         and type(old.goals) == "table" and #old.goals == #goals
     if same then
@@ -664,7 +678,7 @@ function GG:Everyone()
     local me = Text(Call("UnitGUID", "player"))
     local mine = self:Goals()
     list[1] = {
-        key = me, name = Text(Call("UnitName", "player")), level = mine.level, className = Text((Call("UnitClass", "player"))),
+        key = me, name = GG.NameOf(me) or Text(Call("UnitName", "player")), level = mine.level, className = Text((Call("UnitClass", "player"))),
         isCurrent = true, goals = mine.goals, met = mine.met, money = mine.purse,
     }
     -- Gold as Tradeskills last saw it (All characters' own read of it)
@@ -685,7 +699,7 @@ function GG:Everyone()
             end
             local money = gold[guid] or record.money or 0
             others[#others + 1] = {
-                key = guid, name = record.name, level = record.level, className = record.className,
+                key = guid, name = GG.NameOf(guid) or record.name, level = record.level, className = record.className,
                 goals = goals, met = (GG.Fill(goals, money)), money = money, at = record.at,
             }
         end
