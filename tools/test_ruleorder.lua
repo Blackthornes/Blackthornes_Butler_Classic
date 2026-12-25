@@ -188,6 +188,19 @@ for slot = 2, last do
 end
 suite.check("a rule can be dropped on every slot", #stuck == 0, table.concat(stuck, " "))
 
+-- Pulled well below the first column, a rule lands on that column's last place.
+local low = RuleOrderUI.rows[Verdicts.DEFAULT_ORDER[1]]
+Point(low.x + 10, low.y + 10)
+RuleOrderUI:PickUp(low)
+local _, lowY = RuleOrderUI:SlotAt(RuleOrderUI.PER_COLUMN)
+Point(low.x + 10, lowY + 5 * RuleOrderUI.SLOT + 10)
+RuleOrderUI:Step(0.016)
+RuleOrderUI:LetGo()
+suite.check("below the first column is its last place",
+    Verdicts:Order()[RuleOrderUI.PER_COLUMN] == Verdicts.DEFAULT_ORDER[1])
+Verdicts:SetDefault()
+RuleOrderUI:Refresh(true)
+
 -- Nor does a click on a rule still sliding into its place.
 local sliding = RuleOrderUI.rows[RuleOrderUI.order[10]]
 sliding.x, sliding.y = RuleOrderUI:SlotAt(5)

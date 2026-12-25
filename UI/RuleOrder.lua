@@ -444,10 +444,11 @@ function RuleOrderUI:Follow()
     end
     local row = drag.row
     local maxX = self.secondX
-    -- The longer column sets how far down a rule can go.
-    local longest = math.max(self.PER_COLUMN, #self.order - self.PER_COLUMN)
-    local maxY = self.top + (longest - 1) * self.SLOT
     local x = math.max(0, math.min(maxX, cx - drag.dx))
+    -- The column the row is over sets how far down it can go.
+    local places = math.min(self.PER_COLUMN, #self.order)
+    if x > maxX / 2 then places = math.max(1, #self.order - self.PER_COLUMN) end
+    local maxY = self.top + (places - 1) * self.SLOT
     local y = math.max(self.top - self.SLOT / 2, math.min(maxY + self.SLOT / 2, cy - drag.dy))
     row.x, row.y = x, y
     row:SetPoint("TOPLEFT", self.board, "TOPLEFT", x, -y)
