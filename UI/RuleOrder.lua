@@ -29,6 +29,8 @@ RuleOrderUI.SLOT = 26
 RuleOrderUI.PER_COLUMN = 13
 -- How quickly a row eases into its place: the larger, the snappier.
 RuleOrderUI.EASE = 16
+-- How far the cursor goes before a press counts as a drag.
+RuleOrderUI.DRAG_START = 3
 
 local HEADING = 24
 local SECTION_GAP = 10
@@ -419,6 +421,8 @@ function RuleOrderUI:PickUp(row)
         row = row,
         dx = cx - (row.x or 0),
         dy = cy - (row.y or 0),
+        startX = cx,
+        startY = cy,
         before = Copy(self.order),
     }
     row:SetFrameLevel((self.board:GetFrameLevel() or 1) + 20)
@@ -432,9 +436,17 @@ function RuleOrderUI:Follow()
     local drag = self.drag
     local cx, cy = Cursor(self.board)
     if not cx then return end
+    -- A plain click moves nothing.
+    if not drag.moved then
+        if math.abs(cx - drag.startX) < self.DRAG_START
+            and math.abs(cy - drag.startY) < self.DRAG_START then return end
+        drag.moved = true
+    end
     local row = drag.row
     local maxX = self.secondX
-    local maxY = self.top + (self.PER_COLUMN - 1) * self.SLOT
+    -- The longer column sets how far down a rule can go.
+    local longest = math.max(self.PER_COLUMN, #self.order - self.PER_COLUMN)
+    local maxY = self.top + (longest - 1) * self.SLOT
     local x = math.max(0, math.min(maxX, cx - drag.dx))
     local y = math.max(self.top - self.SLOT / 2, math.min(maxY + self.SLOT / 2, cy - drag.dy))
     row.x, row.y = x, y
