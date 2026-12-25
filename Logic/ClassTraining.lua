@@ -694,6 +694,12 @@ local function ServerOf(guid)
     return type(guid) == "string" and guid:match("^Player%-(%d+)%-") or nil
 end
 
+-- [GUID] = { realm, faction } of another character, once both are known:
+-- neither can change while this one plays, and asking Tradeskills copies
+-- every character's counts. A half answer is never kept, nor is none, so a
+-- character Tradeskills had not read yet is asked about again.
+local keptSides = {}
+
 --- Where other characters play, { [GUID] = { realm, faction } }, for notes
 --- written before they kept it: Equipment's note of their gear, else
 --- Tradeskills' record of them (read only, in a pcall).
@@ -722,6 +728,9 @@ local function KnownSides()
                 sides[guid] = side
             end
         end
+    end
+    for guid, side in pairs(sides) do
+        if side.realm and side.faction then keptSides[guid] = side end
     end
     return sides
 end
@@ -752,10 +761,12 @@ function CT:Others()
         if guid ~= me then
             local other = self:Other(guid)
             if other then
-                if type(note) == "table" and not (Text(note.realm) and Text(note.faction)) then
-                    sides = sides or KnownSides()
+                local known = keptSides[guid] and keptSides or sides
+                if not known and type(note) == "table" and not (Text(note.realm) and Text(note.faction)) then
+                    sides = KnownSides()
+                    known = sides
                 end
-                if CT.SameSide(guid, note, player, sides) then list[#list + 1] = other end
+                if CT.SameSide(guid, note, player, known) then list[#list + 1] = other end
             end
         end
     end
