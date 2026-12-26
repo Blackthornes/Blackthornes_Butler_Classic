@@ -5,6 +5,9 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "0.13.0", lines = {
+        "Butler Bags has a Disenchant button on its Disenchant heading.",
+    } },
     { version = "0.12.0", lines = {
         "Right-click a Train row to skip a spell or bring it back.",
         "The arrow puts itself away once you are there.",
@@ -16,14 +19,5 @@ ns.WHATS_NEW = {
         "Item rows link in chat and try on gear.",
         "The way there walks around zones too high for you.",
         "The way there leads a ghost back to its body.",
-    } },
-    { version = "0.10.0", lines = {
-        "Reset This Item clears every choice you made for an item.",
-        "A Butler bar hangs under the vendor, mailbox and bank windows.",
-        "Butler Bags shows your keyring.",
-        "Marks can show on the game's own bags.",
-        "Store in Bank puts items away on your bank alt.",
-        "Extra pet food goes to your bank alt.",
-        "A Butler Bags key opens the bag window.",
     } },
 }
