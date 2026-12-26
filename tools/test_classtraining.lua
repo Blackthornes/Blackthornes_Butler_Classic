@@ -279,6 +279,21 @@ names = {}
 for _, other in ipairs(CT:Others()) do names[other.name] = true end
 suite.check("Tradeskills' record fills in an old note", names["Old Note"])
 table.remove(holdings)
+-- Its realm and side can't change while this character plays, so once they
+-- are known Tradeskills is not asked for them on every draw (2026-12-25).
+local asks, realHoldings = 0, _G.BlackthornesTS.Butler.Holdings
+_G.BlackthornesTS.Butler.Holdings = function(...) asks = asks + 1 return realHoldings(...) end
+local fresh = data.characters["Player-1-NEW"]
+data.characters["Player-1-NEW"] = nil
+names = {}
+for _, other in ipairs(CT:Others()) do names[other.name] = true end
+suite.check("once known, it is not asked for again", names["Old Note"] and names["Bob Stone"] and asks == 0, asks)
+data.characters["Player-1-LAT"] = { name = "Late Note", class = "MAGE", level = 14, ready = { 8 }, at = 1 }
+CT:Others()
+CT:Others()
+suite.check("one not known yet is asked about each time", asks == 2, asks)
+data.characters["Player-1-LAT"], data.characters["Player-1-NEW"] = nil, fresh
+_G.BlackthornesTS.Butler.Holdings = realHoldings
 CT:Note()
 suite.check("this character's note keeps its side", data.characters["Player-1-AAA"].faction == "Alliance"
     and data.characters["Player-1-AAA"].realm == "R")

@@ -28,7 +28,7 @@ end
 -- section changes this line too, and tools/check_release.py refuses a tag it
 -- does not match. Played straight from the repository there is no packager
 -- to fill in the TOC's version, so this is the one shown.
-ns.RELEASED_VERSION = "0.12.1"
+ns.RELEASED_VERSION = "0.13.0"
 
 -- The TOC carries @project-version@, which the release packager rewrites to
 -- the tag it is building, "v0.2.0" say. Running straight from the repository
@@ -377,6 +377,11 @@ local DEFAULTS = {
     -- mail (Logic/Learning.lua, asked 2026-10-11). What it learned is kept
     -- in learned and learnTally, made when first needed; never rename them.
     learn = true,
+
+    -- A buyback after Butler's Sell button teaches a keep only while this
+    -- is on (Logic/Learning.lua, asked 2026-12-20, off unless turned on).
+    -- Never rename it.
+    learnBuybacks = false,
 
     -- At the auction house, each item an open quest needs gets a row with
     -- its price and a Buy button (Logic/QuestBuy.lua, a player asked, the

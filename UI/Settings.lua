@@ -1185,6 +1185,13 @@ function SettingsUI:BuildPages()
     end)
     controls.learn:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    local buybackRow = pages:Row("selling", 2, L["Keep What I Buy Back:"],
+        L["Items you buy back from a vendor are kept from then on."])
+    controls.learnBuybacks = Widgets.CreateCheckbox(buybackRow, L["On"], function(checked)
+        ns.db.learnBuybacks = checked
+    end)
+    controls.learnBuybacks:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- Upgrades held back from a character (the owner asked 2026-10-12):
     -- right-click an upgrade under Mail to hold it back; undone here.
     pages:Section("selling", 2, L["UPGRADES FOR YOUR CHARACTERS"])
@@ -1892,6 +1899,7 @@ function SettingsUI:Refresh()
     controls.vendorPrice:Sync()
     controls.voice:SetChecked(ns.db.voice ~= false)
     controls.learn:SetChecked(ns.db.learn ~= false)
+    controls.learnBuybacks:SetChecked(ns.db.learnBuybacks == true)
     controls.classTraining:SetChecked(ns.ClassTraining:IsOn())
     controls.arrowRoute:SetChecked(ns.db.arrowRoute ~= false)
     controls.arrowTeleports:SetChecked(ns.db.arrowTeleports ~= false)

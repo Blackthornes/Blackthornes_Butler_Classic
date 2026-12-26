@@ -170,6 +170,27 @@ GG:Changed()
 suite.check("Era riding at 150, nothing left", GG:NextRiding(60) == nil)
 GG.SpellName, _G.GetNumSkillLines, _G.GetSkillLineInfo = savedName, savedLines, savedLine
 level = 22
+-- A paladin or warlock who knows the class mount gets Apprentice Riding free
+-- from a class trainer: Journeyman, at 60, is the one to save for.
+local oldClass = _G.UnitClass
+_G.UnitClass = function() return "Paladin", "PALADIN" end
+known[13819] = true
+GG:Changed()
+suite.check("a paladin with the warhorse saves for Journeyman", GG:Goals().goals[3].riding.spell == 33391
+    and GG:Goals().goals[3].level == 60, GG:Goals().goals[3].riding.spell)
+known[13819] = nil
+_G.UnitClass = function() return "Warlock", "WARLOCK" end
+known[5784] = true
+GG:Changed()
+suite.check("a warlock with the felsteed saves for Journeyman", GG:Goals().goals[3].riding.spell == 33391)
+known[5784] = nil
+GG:Changed()
+suite.check("a warlock without the felsteed still pays for Apprentice", GG:Goals().goals[3].riding.spell == 33388)
+_G.UnitClass = oldClass
+known[5784] = true
+GG:Changed()
+suite.check("another class that knows the spell id still pays", GG:Goals().goals[3].riding.spell == 33388)
+known[5784] = nil
 GG:Changed()
 
 -- 3. A riding trainer's own price.

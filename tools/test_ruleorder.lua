@@ -153,6 +153,65 @@ RuleOrderUI:PickUp(RuleOrderUI.rows.goals)
 board:GetScript("OnHide")()
 suite.check("closing mid-drag lets go", RuleOrderUI.drag == nil)
 
+-- Every slot can be reached, the bottom of the second column too, and a
+-- plain click on any rule leaves the order alone.
+RuleOrderUI:LetGo()
+Verdicts:SetDefault()
+RuleOrderUI:Refresh(true)
+local last = #RuleOrderUI.order
+local stuck, clicked = {}, {}
+for slot = 1, last do
+    local id = RuleOrderUI.order[slot]
+    local r = RuleOrderUI.rows[id]
+    Point(r.x + 10, r.y + 10)
+    RuleOrderUI:PickUp(r)
+    RuleOrderUI:Step(0.016)
+    RuleOrderUI:LetGo()
+    if not Verdicts:IsDefaultOrder() then
+        clicked[#clicked + 1] = slot
+        Verdicts:SetDefault()
+    end
+    RuleOrderUI:Refresh(true)
+end
+suite.check("a plain click never moves a rule", #clicked == 0, table.concat(clicked, " "))
+for slot = 2, last do
+    local r = RuleOrderUI.rows[Verdicts.DEFAULT_ORDER[1]]
+    Point(r.x + 10, r.y + 10)
+    RuleOrderUI:PickUp(r)
+    local sx, sy = RuleOrderUI:SlotAt(slot)
+    Point(sx + 10, sy + 10)
+    RuleOrderUI:Step(0.016)
+    RuleOrderUI:LetGo()
+    if Verdicts:Order()[slot] ~= r.id then stuck[#stuck + 1] = slot end
+    Verdicts:SetDefault()
+    RuleOrderUI:Refresh(true)
+end
+suite.check("a rule can be dropped on every slot", #stuck == 0, table.concat(stuck, " "))
+
+-- Pulled well below the first column, a rule lands on that column's last place.
+local low = RuleOrderUI.rows[Verdicts.DEFAULT_ORDER[1]]
+Point(low.x + 10, low.y + 10)
+RuleOrderUI:PickUp(low)
+local _, lowY = RuleOrderUI:SlotAt(RuleOrderUI.PER_COLUMN)
+Point(low.x + 10, lowY + 5 * RuleOrderUI.SLOT + 10)
+RuleOrderUI:Step(0.016)
+RuleOrderUI:LetGo()
+suite.check("below the first column is its last place",
+    Verdicts:Order()[RuleOrderUI.PER_COLUMN] == Verdicts.DEFAULT_ORDER[1])
+Verdicts:SetDefault()
+RuleOrderUI:Refresh(true)
+
+-- Nor does a click on a rule still sliding into its place.
+local sliding = RuleOrderUI.rows[RuleOrderUI.order[10]]
+sliding.x, sliding.y = RuleOrderUI:SlotAt(5)
+Point(sliding.x + 10, sliding.y + 10)
+RuleOrderUI:PickUp(sliding)
+RuleOrderUI:Step(0.016)
+RuleOrderUI:LetGo()
+suite.check("a click on a sliding rule leaves the order alone", Verdicts:IsDefaultOrder())
+Verdicts:SetDefault()
+RuleOrderUI:Refresh(true)
+
 -- /bbutler order default.
 Verdicts:SetOrder(Moved("greys", "goals"))
 SlashCmdList.BLACKTHORNESBUTLER("order default")

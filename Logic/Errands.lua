@@ -581,6 +581,7 @@ function Errands:FillMail(to)
     end
     self.filled[recipient.to] = true
     self.sending = recipient.to
+    self.sendingFull = type(fullName) == "string" and fullName or nil
     self.sendingUpgrades = recipient.upgrades
     self.sendingDisenchant = recipient.disenchant
     self.sendingItems = items
@@ -613,30 +614,28 @@ function Errands:Sent()
     -- down as mailed to the alt it was filled for while the player sent
     -- something else). Without the SendMail hook, trust the fill.
     if was and self.hookedSend and not (call and call.butler) then was = nil end
+    -- Nor one whose To name the player changed after the fill: it went to
+    -- someone else, so nothing is written down for the one it was for, and
+    -- that character's mail is offered again.
+    if was and call and call.to and not self:SentTo(was, self.sendingFull, call.to) then
+        self.filled[was] = nil
+        was = nil
+    end
     if was then
-        if upgrades then
-            -- Only what was attached: Tradeskills fills at most a mail's
-            -- worth of stacks and leaves the rest for the next one.
-            if call and call.ids then
-                local kept = {}
-                for _, item in ipairs(upgrades) do
-                    if call.ids[item.itemID] then kept[#kept + 1] = item end
-                end
-                upgrades = kept
-            end
-            ns.Verdicts:UpgradesMailed(was, upgrades)
-        end
-        if toBreak then
-            -- Only what was attached, no more than went.
+        -- Only what was attached, no more than went: Tradeskills fills at
+        -- most a mail's worth of stacks, and the player can take some out.
+        local function Attached(items)
+            if not (call and call.ids) then return items end
             local went = {}
-            for _, item in ipairs(toBreak) do
-                local sent = call and call.ids and call.ids[item.itemID]
-                local count = item.count
-                if call and call.ids then count = type(sent) == "number" and math.min(count, sent) or 0 end
+            for _, item in ipairs(items) do
+                local sent = call.ids[item.itemID]
+                local count = type(sent) == "number" and math.min(tonumber(item.count) or 1, sent) or 0
                 if count > 0 then went[#went + 1] = { itemID = item.itemID, count = count } end
             end
-            ns.Verdicts:SentToDisenchant(was, went)
+            return went
         end
+        if upgrades then ns.Verdicts:UpgradesMailed(was, Attached(upgrades)) end
+        if toBreak then ns.Verdicts:SentToDisenchant(was, Attached(toBreak)) end
         if ns.Funds and ns.Funds.MailWent then ns.Funds:MailWent(was, call and call.money) end
         -- What did not fit in this mail (more than a mail's worth of
         -- stacks) is offered again for this character, so the next mail
@@ -674,11 +673,25 @@ Errands.NEXT_DELAY = 0.5
 -- Stacks one mail carries.
 Errands.ATTACHMENTS = tonumber(rawget(_G, "ATTACHMENTS_MAX_SEND")) or 12
 
+--- Did a mail to `sent` go to the character it was filled for? Its name as
+--- Butler has it or as the filler typed it, a "-Realm" aside.
+function Errands:SentTo(was, full, sent)
+    local function Bare(name)
+        return type(name) == "string" and (name:match("^(.-)%-[^%-%s]+$") or name) or nil
+    end
+    sent = Bare(sent)
+    for _, name in ipairs({ was, full or was, self:FullName(was) }) do
+        if Errands.SameName(Bare(name), sent) then return true end
+    end
+    return false
+end
+
 --- SendMail was called (a post-hook, nothing is changed): note whether it
 --- is the mail Butler filled (Tradeskills' subject), what it carries and
 --- its gold, for MAIL_SEND_SUCCESS.
 function Errands:OnSendMail(recipient, subject)
     local okSubject, said = pcall(function() return (subject or "") .. "" end)
+    local okTo, to = pcall(function() return (recipient or "") .. "" end)
     local ids = {}
     for slot = 1, Errands.ATTACHMENTS do
         local name, itemID, _, count = Items.Call({ "GetSendMailItem" }, slot)
@@ -691,6 +704,7 @@ function Errands:OnSendMail(recipient, subject)
     local money = tonumber((Items.Call({ "GetSendMailMoney" })))
     self.sendCall = {
         butler = okSubject and Errands.SUBJECTS[said] == true,
+        to = okTo and to ~= "" and to or nil,
         ids = ids,
         money = money,
     }
@@ -837,16 +851,19 @@ end
 --- Bank gear Equipment calls an upgrade to wear now (the owner asked
 --- 2026-10-13): { { bag, slot, itemID } }, the best for each slot only (two
 --- for rings and trinkets). Read while the bank is open, kept until the
---- bags or the bank change.
+--- bags, the bank or the player's choices change. Gear on the Always bank
+--- list stays: the player's pick wins, else Move to Bank and Take From
+--- Bank offered the same sword in turn.
 function Errands:BankUpgrades()
     if not self.bankOpen or not ns.Sisters.Butler("equipment") then return {} end
-    if self.upgradeCache and self.upgradeKey == Bags.version then return self.upgradeCache end
+    local key = ("%s:%s"):format(tostring(Bags.version), tostring(ns.Verdicts.version))
+    if self.upgradeCache and self.upgradeKey == key then return self.upgradeCache end
 
     local bySlot = {}
     for _, bag in ipairs(Errands.BankBagIDs()) do
         for slot = 1, NumSlots(bag) do
             local entry = Bags.ReadSlot(bag, slot)
-            if entry and entry.link and not entry.locked then
+            if entry and entry.link and not entry.locked and ns.Verdicts:Choice(entry.itemID) ~= "bank" then
                 local answer = ns.Sisters:Ask("equipment", entry)
                 if answer and answer.upgrade == "now" then
                     local _, _, _, equipLoc = Items.Call({ "C_Item.GetItemInfoInstant", "GetItemInfoInstant" }, entry.itemID)
@@ -871,7 +888,7 @@ function Errands:BankUpgrades()
         if a.bag ~= b.bag then return a.bag < b.bag end
         return a.slot < b.slot
     end)
-    self.upgradeCache, self.upgradeKey = found, Bags.version
+    self.upgradeCache, self.upgradeKey = found, key
     return found
 end
 

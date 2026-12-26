@@ -4,7 +4,8 @@
 -- choice never has to be made twice from the right-click menu:
 --
 --   * Bought back after Butler's Sell button sold it: kept from then on
---     ("You bought this back, so Butler keeps it").
+--     ("You bought this back, so Butler keeps it"), only while Keep What I
+--     Buy Back (`learnBuybacks`) is on; it starts off.
 --   * Sold by hand at a vendor on two visits: under Sell from then on
 --     ("You usually sell these").
 --   * Mailed by hand to the same one of the player's characters twice:
@@ -82,6 +83,13 @@ end
 --- Is Butler watching what the player does?
 function Learning:On()
     return not (ns.db and ns.db.learn == false)
+end
+
+--- Keep What I Buy Back (`learnBuybacks`, off unless turned on, asked
+--- 2026-12-20): a player who sells in bulk and buys some back would
+--- otherwise see those items lose their price. Keeps already learned stay.
+function Learning:BuybacksOn()
+    return ns.db and ns.db.learnBuybacks == true
 end
 
 --- What Butler learned for an item: "keep", "sell" or "mail" (and who, for
@@ -178,7 +186,7 @@ end
 --- Butler's Sell button sold it this visit and the player had not put it
 --- on Always sell themselves.
 function Learning:OnBuyback(index)
-    if not self:On() then return end
+    if not (self:On() and self:BuybacksOn()) then return end
     local link = Items.Call({ "GetBuybackItemLink" }, index)
     local itemID = type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
     if not itemID and self.buyback then itemID = self.buyback[index] end

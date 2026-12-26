@@ -4,6 +4,11 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 0.13.0
+
+- Butler Bags has a Disenchant button on its Disenchant heading.
+- Various bug fixes.
+
 ## 0.12.1
 
 - Various bug fixes.

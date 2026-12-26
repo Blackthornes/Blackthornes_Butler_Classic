@@ -869,10 +869,10 @@ function Jobs:Lines()
     local quest = ns.Quests and ns.Quests:Step()
     if quest then
         rows[#rows + 1] = { type = "job", step = quest }
-        -- At the auction house, a row an item with its own Buy (Logic/QuestBuy.lua).
-        if ns.QuestBuy then
-            for _, row in ipairs(ns.QuestBuy:Rows(quest)) do rows[#rows + 1] = row end
-        end
+    end
+    -- At the auction house, a row an item with its own Buy (Logic/QuestBuy.lua).
+    if ns.QuestBuy then
+        for _, row in ipairs(ns.QuestBuy:Rows()) do rows[#rows + 1] = row end
     end
     -- At a vendor with something for the queue, a Buy row even when no
     -- step here names a vendor material, since Tradeskills' own button
@@ -1439,14 +1439,15 @@ end
 function Jobs:Noticed()
     local plan = self:Plan()
     local hasHere = plan.here ~= nil
-    if self.hadHere and not hasHere and plan.nextJob then
+    -- Jobs put away by hand (Ignore Until Next Login) are not done.
+    if self.hadHere and not hasHere and plan.nextJob and not self:Ignored(self.hadHere) then
         local job = plan.nextJob
         Jobs.SayWhenNamed(job.steps[1], function()
             ns.Print(L.Format("that's everything here. Next: %s. %s Log out on their line in the Butler window to switch.",
                 job.name, Jobs.Summary(job)))
         end)
     end
-    self.hadHere = hasHere
+    self.hadHere = hasHere and plan.here.name or nil
 end
 
 --- A few seconds after logging in: a character with a job brings the

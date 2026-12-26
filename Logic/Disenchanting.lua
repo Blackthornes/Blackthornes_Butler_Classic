@@ -139,23 +139,13 @@ local function Clear(button)
     button:SetAttribute("target-slot", nil)
 end
 
-function Disenchanting:Create()
-    if self.button then return self.button end
-
-    -- The main action: a gold face with dark ink lettering (the game's red
-    -- in the Blizzard style), on the game's secure template, with no
-    -- OnClick of its own: the template's is what casts.
-    local button = ns.Widgets.CreateButton(UIParent, L["Disenchant"], nil, {
-        name = "BlackthornesButlerDisenchant", template = "SecureActionButtonTemplate",
-        primary = true, width = BUTTON_WIDTH, height = BUTTON_HEIGHT,
-    })
-    button:Hide()
-    -- Inside the window out of combat (UI:Dock), so it comes to the front
-    -- with it and a window in front covers it too.
-    button:SetFrameStrata("DIALOG")
+-- The secure part both Disenchant buttons share (Butler's main window and
+-- Butler Bags): the spell, a hover, the last look before the click and
+-- nothing left aimed after. The template's own OnClick is what casts.
+local function Ready(button)
     button:RegisterForClicks("AnyUp")
     button:SetAttribute("useOnKeyDown", false)
-    button:SetAttribute("spell", self:SpellName())
+    button:SetAttribute("spell", Disenchanting:SpellName())
 
     button:HookScript("OnEnter", function(frame)
         if frame.tooltipText then
@@ -186,9 +176,53 @@ function Disenchanting:Create()
     button:SetScript("PostClick", function(frame)
         if not InCombat() then Clear(frame) end
     end)
+end
+
+function Disenchanting:Create()
+    if self.button then return self.button end
+
+    -- The main action: a gold face with dark ink lettering (the game's red
+    -- in the Blizzard style), on the game's secure template, with no
+    -- OnClick of its own: the template's is what casts.
+    local button = ns.Widgets.CreateButton(UIParent, L["Disenchant"], nil, {
+        name = "BlackthornesButlerDisenchant", template = "SecureActionButtonTemplate",
+        primary = true, width = BUTTON_WIDTH, height = BUTTON_HEIGHT,
+    })
+    button:Hide()
+    -- Inside the window out of combat (UI:Dock), so it comes to the front
+    -- with it and a window in front covers it too.
+    button:SetFrameStrata("DIALOG")
+    Ready(button)
 
     self.button = button
     return button
+end
+
+--- Butler Bags' own Disenchant button, for the Disenchant group's heading
+--- (the owner picked it, 2026-12-20): the same secure button and rules,
+--- sized like the heading's Fill Mail and Move to Bank. UI/BagWindow.lua
+--- places it (BagWindow:PlaceDisenchant); a fight hands it back to
+--- UIParent, hidden, as the main window's.
+function Disenchanting:BagButton(parent)
+    if self.bagButton then return self.bagButton end
+    local word = L["Disenchant"]
+    local button = ns.Widgets.CreateButton(parent, word, nil, {
+        name = "BlackthornesButlerBagDisenchant", template = "SecureActionButtonTemplate",
+        primary = true, height = 18,
+    })
+    button:SetWidth(ns.Theme.TextWidth("small", word) + 24)
+    button:Hide()
+    Ready(button)
+    self.bagButton = button
+    return button
+end
+
+--- The hover's line on Butler Bags' button: the next item it breaks.
+function Disenchanting:NextLine()
+    local first = (self:Queue())[1]
+    if not first then return nil end
+    local name = ns.Items:ColorName(first.name, first.itemID, first.quality)
+    return first.bought and L.Format("Next: %s, bought to disenchant.", name) or L.Format("Next: %s.", name)
 end
 
 --- Words for the button and its tooltip, for what is under Disenchant now.
@@ -198,11 +232,7 @@ function Disenchanting:Words()
     local text = total > 0 and L.Format("Disenchant (%d left)", total) or L["Nothing to disenchant"]
 
     local lines = {}
-    if first then
-        local name = ns.Items:ColorName(first.name, first.itemID, first.quality)
-        lines[#lines + 1] = first.bought and L.Format("Next: %s, bought to disenchant.", name)
-            or L.Format("Next: %s.", name)
-    end
+    if first then lines[#lines + 1] = self:NextLine() end
     lines[#lines + 1] = L["Each click breaks the next item under Disenchant."]
     lines[#lines + 1] = L["Items you bought to disenchant go first."]
     return text, table.concat(lines, "\n"), total
@@ -345,10 +375,24 @@ function Disenchanting:OnEnable()
             button:Hide()
             Clear(button)
         end
+        -- Butler Bags' button leaves the bag window too, so the window
+        -- stays free to move and close.
+        local bag = Disenchanting.bagButton
+        if bag then
+            Disenchanting.bagWaiting = bag:IsShown() or nil
+            bag:Hide()
+            Clear(bag)
+            bag:ClearAllPoints()
+            bag:SetParent(UIParent)
+        end
         if ns.UI and ns.UI.FootRoom and ns.UI.frame then ns.UI:FootRoom() end
     end)
     ns.RegisterEvent(self, "PLAYER_REGEN_ENABLED", function()
         Disenchanting.fighting = false
         if ns.UI and ns.UI.FootRoom and ns.UI.frame then ns.UI:FootRoom() end
+        if Disenchanting.bagWaiting then
+            Disenchanting.bagWaiting = nil
+            if ns.BagWindow then ns.BagWindow:Changed() end
+        end
     end)
 end

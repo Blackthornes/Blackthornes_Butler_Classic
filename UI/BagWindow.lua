@@ -1368,9 +1368,9 @@ local function PlainButton(index)
         elseif item.itemID then
             pcall(GameTooltip.SetItemByID, GameTooltip, item.itemID)
         end
-        for _, holder in ipairs(item.holders or {}) do
-            local line = ns.Everyone.Where(holder)
-            if line then GameTooltip:AddLine(line, 1, 1, 1, true) end
+        -- Who has it is already on the tooltip with Who Has It on.
+        for _, holder in ipairs(not ns.WhoHas:Enabled() and item.holders or {}) do
+            GameTooltip:AddDoubleLine(holder.character.short, ns.Everyone.Where(holder), 1, 1, 1, 1, 1, 1)
         end
         GameTooltip:Show()
     end)
@@ -1537,8 +1537,32 @@ function BagWindow:Draw()
         end
         self:DrawList(width, search)
     end
+    self:PlaceDisenchant(self.tab == "bags" and self.disenchantHeading or nil)
     self:UpdateFoot()
     self:SizeScroll()
+end
+
+--- The Disenchant button on the Disenchant group's heading, left of its
+--- price (the owner picked it, 2026-12-20): only on Your bags in What To
+--- Do, and only while something is under Disenchant, which Tradeskills
+--- fills only for a character that can break it. Butler's main window's
+--- secure button and rules (Logic/Disenchanting.lua). Never touched in a
+--- fight: it left the window, hidden, as the fight started.
+function BagWindow:PlaceDisenchant(heading)
+    local Disenchanting = ns.Disenchanting
+    if not Disenchanting or InCombat() or Disenchanting.fighting then return end
+    local button = Disenchanting.bagButton
+    if not heading then
+        if button then button:Hide() end
+        return
+    end
+    button = button or Disenchanting:BagButton(self.content)
+    if button:GetParent() ~= self.content then button:SetParent(self.content) end
+    button.tooltipText = Disenchanting:NextLine()
+    button:ClearAllPoints()
+    button:SetPoint("RIGHT", heading.worthLabel, "LEFT", -8, 0)
+    button:SetFrameLevel(heading:GetFrameLevel() + 2)
+    button:Show()
 end
 
 function BagWindow:DrawBags(width, search)
@@ -1577,6 +1601,8 @@ function BagWindow:DrawBags(width, search)
     local y = 0
     local headingIndex = 0
     local errands = ns.Errands
+    local todo = ns.BagView:GroupBy() == "todo"
+    self.disenchantHeading = nil
     for _, section in ipairs(sections) do
         if section.label then
             headingIndex = headingIndex + 1
@@ -1611,6 +1637,9 @@ function BagWindow:DrawBags(width, search)
                 button:SetPoint("RIGHT", heading.worthLabel, "LEFT", -8, 0)
                 button:SetFrameLevel(heading:GetFrameLevel() + 2)
                 button:Show()
+            end
+            if todo and section.verdict == "disenchant" and #section.places > 0 then
+                self.disenchantHeading = heading
             end
             y = y + HEADING
         end

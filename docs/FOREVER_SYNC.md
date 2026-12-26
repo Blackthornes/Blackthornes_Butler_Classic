@@ -3,7 +3,7 @@
 Where this Classic Era copy stands against Forever Butler
 (`Blackthornes/Blackthornes_Butler`). Forever is only ever read from here.
 
-Last Forever commit copied over: `b9b176e` (Forever main, 2026-12-05).
+Last Forever commit copied over: `28e42ba` (Forever main, 2026-12-25).
 The first copy was made from `3cd8d77` (Forever main, the merge of
 its PR #183, 2026-10-23). This copy was made from it with its history on
 2026-10-24.
@@ -192,6 +192,23 @@ Copied over since, one at a time:
   (Classic has neither), and `test_groupshares.lua`'s Send Level-Up
   Materials cases (that rule is Forever only; Classic's test uses the alt
   craft share instead).
+
+- The 2026-12-26 idea check (2026-12-26, cherry-picked): `814d6fa` (Gold
+  Goals skip Apprentice Riding for a paladin or warlock with the class
+  mount), `3c33c3f` (Disenchant on Butler Bags' Disenchant heading),
+  `dffdb1f` (Keep What I Buy Back, `learnBuybacks`, off to start; its
+  Settings row added by hand on Classic's page), `6f6da56` (its Kinds,
+  Right Now, Restock, Butler Bank and Everyone tab checks left out of the
+  test), `7b30ca0`, `4f9c5d9`, `ceaa1e1`, `968312c` (its restock and
+  bank Keep parts left out), `26f309d` (without the Boxes test), `28e42ba`
+  and the font fix from `df8982a` (`UI/WhatsNew.lua` FILE_VERSION 8, the
+  same in all five). Not taken, built on Forever-only parts: `2c159f0`,
+  `bab2e85`, `94c13c9`, `dcaf357`, `1bc2818`, `2b5c8be`, `fa8b6d8`,
+  `3b9ae78`, `ddb388f` (bank and bank alt by realm, bank toward Keep),
+  `23a50c2` (kinds), `0e22afe` and `3580e18` (class training, which stays
+  the same as Equipment Classic's), `ec00c13`, `a1f0556`, `dc81f42` (Mail
+  Upgrades Within), `82d2b8e`, `c450933`, `cc60d2b`, `814c442` (Sell
+  Common Gear Drops) and `4b8367f` (Forever's own windows).
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.

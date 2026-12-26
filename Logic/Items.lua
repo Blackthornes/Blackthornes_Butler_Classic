@@ -331,6 +331,7 @@ function Items:Loaded(itemID)
         Items.loadedIDs = nil
         if ns.Everyone then ns.Everyone:NamesArrived() end
         if ns.Quests then ns.Quests:ItemsArrived() end
+        if ns.Restock then ns.Restock:ItemsArrived() end
         -- Only these items are judged again (speed check, 2026-12-15): a
         -- load used to judge every item and lay the closed Bags out again.
         if ns.Verdicts then ns.Verdicts:ForgetItems(ids) end
