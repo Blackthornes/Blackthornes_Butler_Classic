@@ -20,6 +20,9 @@ env.FakeBags({
     { bag = 0, slot = 1, id = 601, name = "Ridge Cleaver", quality = 2, price = 400 },
     { bag = 0, slot = 2, id = 602, name = "Dire Wand", quality = 2, price = 300, bound = true },
     { bag = 0, slot = 3, id = 603, name = "Linen Cloth", quality = 1, price = 13, count = 20 },
+    { bag = 0, slot = 4, id = 604, name = "Pearl Boots", quality = 2, price = 300 },
+    { bag = 0, slot = 5, id = 604, name = "Pearl Boots", quality = 2, price = 300 },
+    { bag = 0, slot = 6, id = 604, name = "Pearl Boots", quality = 2, price = 300 },
 })
 env.Enable(ns)
 -- 1 to 4 tick "Always Disenchant"; 5 checks the default.
@@ -36,10 +39,15 @@ local function Find(name)
 end
 
 local typed, upgrade, auction = "Dusty Anvil", false, 50000
+local marked, boots = nil, 500
 _G.BlackthornesTS = { Butler = {
     Advise = function(_, id)
         if id == 601 or id == 602 then
             return { auction = auction, disenchant = 900, canDisenchant = false, disenchanter = typed }
+        end
+        if id == 604 then
+            return { auction = boots, disenchant = 900, canDisenchant = false,
+                disenchanter = marked and typed or nil, disenchanterCount = marked }
         end
         if id == 603 then return { auction = 40 } end
     end,
@@ -89,5 +97,40 @@ auction = 500
 Verdicts:Changed(true)
 suite.check("breaking it pays more: mailed", Find("Ridge Cleaver").verdict == "mail",
     Find("Ridge Cleaver").verdict)
+
+-- 6. Crafted gear: only as many as the craft queue marked Disenchant (a
+-- player's report, 2026-12-30: none of it went).
+local function Boots()
+    local mailed, others = 0, 0
+    for _, group in ipairs(Verdicts:Groups()) do
+        for _, row in ipairs(group.rows) do
+            if row.itemID == 604 then
+                if group.verdict == "mail" then mailed = mailed + row.count else others = others + row.count end
+            end
+        end
+    end
+    return mailed, others
+end
+Verdicts:Changed(true)
+local mailed, others = Boots()
+suite.check("none marked: none go to the disenchanter", mailed == 0 and others == 3, mailed .. " " .. others)
+marked = 2
+Verdicts:Changed(true)
+mailed, others = Boots()
+suite.check("two marked: two go and one stays", mailed == 2 and others == 1, mailed .. " " .. others)
+local sending = 0
+for _, recipient in ipairs(ns.Errands:Recipients()) do
+    for _, item in ipairs(recipient.to == typed and recipient.items or {}) do
+        if item.itemID == 604 then sending = sending + item.count end
+    end
+end
+suite.check("Fill Mail sends the two", sending == 2, sending)
+boots = 5000
+Verdicts:Changed(true)
+suite.check("they go though the auction house pays more: the player marked them", (Boots()) == 2)
+boots = 500
+marked = 5
+Verdicts:Changed(true)
+suite.check("never more than are carried", (Boots()) == 3)
 
 suite.done()

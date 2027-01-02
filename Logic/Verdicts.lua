@@ -261,7 +261,7 @@ function Verdicts:PricesMoved()
     return true
 end
 
-function Verdicts:Judge(entry, noAlt, pastKeep, pastWear)
+function Verdicts:Judge(entry, noAlt, pastKeep, pastWear, pastMark)
     self:PricesMoved()
     if memoVersion ~= self.version then
         memo, memoVersion = {}, self.version
@@ -275,7 +275,7 @@ function Verdicts:Judge(entry, noAlt, pastKeep, pastWear)
     -- Soulbound too: a link doesn't say it, and a bound copy of gear can't
     -- be mailed or auctioned as an unbound one beside it can.
     local key = (noAlt and "x|" or "") .. (pastKeep and "k|" or "") .. (pastWear and "w|" or "")
-        .. (entry.bound and "b|" or "")
+        .. (pastMark and "m|" or "") .. (entry.bound and "b|" or "")
         .. tostring(entry.link or entry.itemID) .. "#" .. carried
     -- With Full Stacks Only ticked a full stack and a short one of the same
     -- item can get different answers, so each is kept apart (a short stack
@@ -292,7 +292,7 @@ function Verdicts:Judge(entry, noAlt, pastKeep, pastWear)
     local known = memo[key]
     if known then return known[1], known[2], known[3], known[4] end
 
-    local verdict, reason, unit, final, extra = self:Decide(entry, noAlt, pastKeep, pastWear)
+    local verdict, reason, unit, final, extra = self:Decide(entry, noAlt, pastKeep, pastWear, pastMark)
     -- An answer that waits on the client loading the item is asked again.
     if final then memo[key] = { verdict, reason, unit, extra, entry.itemID } end
     return verdict, reason, unit, extra
@@ -846,8 +846,10 @@ function STEPS.disenchanter(self, c)
     -- 2026-12-04: the bank alt rule mailed it on from the disenchanter).
     local verdict, reason, worth = self:SentHere(c.entry, Said(c))
     if verdict then return FromSister(c, verdict, reason, worth) end
-    if not BreakIt(c) then return nil end
-    return FromSister(c, self:ForDisenchanter(c.entry, Said(c)))
+    -- Crafts the queue marked Disenchant go whatever they sell for.
+    local marked = Sisters.Number(Said(c).ts, "disenchanterCount")
+    if not marked and not BreakIt(c) then return nil end
+    return FromSister(c, self:ForDisenchanter(c.entry, Said(c), c.pastMark))
 end
 
 -- A habit of mailing it to one of the player's characters: soulbound
@@ -943,8 +945,9 @@ end
 --- The rules, in the player's order. The fourth return says whether the
 --- answer will hold (false while the price is still loading); the fifth
 --- is who a Mail row goes to and how many ({ to, count }).
-function Verdicts:Decide(entry, noAlt, pastKeep, pastWear)
-    local c = { entry = entry, itemID = entry.itemID, noAlt = noAlt, pastKeep = pastKeep, pastWear = pastWear }
+function Verdicts:Decide(entry, noAlt, pastKeep, pastWear, pastMark)
+    local c = { entry = entry, itemID = entry.itemID, noAlt = noAlt, pastKeep = pastKeep, pastWear = pastWear,
+        pastMark = pastMark }
     for _, id in ipairs(self.FIRST) do
         local verdict, reason, unit, final, extra = Ask(self, c, id)
         if verdict then return verdict, reason, unit, final, extra end
@@ -1767,11 +1770,13 @@ end
 
 --- Step 8c: Tradeskills' disenchanter (the owner asked 2026-10-11: Butler
 --- follows that setting). Gear its Mail page would send there (green up
---- to the quality picked, can be disenchanted, never crafted, bind on
---- pickup or an upgrade for this character) is mailed there, whatever else it would
---- fetch. Never a soulbound copy, never the character playing. Returns
---- verdict, reason, worth and { to }; or nil.
-function Verdicts:ForDisenchanter(entry, said)
+--- to the quality picked, can be disenchanted, never bind on pickup or an
+--- upgrade for this character) is mailed there, whatever else it would
+--- fetch. Crafted gear goes only when the craft queue marked it Disenchant,
+--- and only as many as it marked (`disenchanterCount`; Groups counts them
+--- and judges the rest with `pastMark`). Never a soulbound copy, never the
+--- character playing. Returns verdict, reason, worth and { to }; or nil.
+function Verdicts:ForDisenchanter(entry, said, pastMark)
     if entry.bound then return nil end
     local Number, String = Sisters.Number, Sisters.String
     local ts = said.ts
@@ -1779,11 +1784,13 @@ function Verdicts:ForDisenchanter(entry, said)
     if not to then return nil end
     if ns.Errands and ns.Errands.FullName then to = ns.Errands:FullName(to) or to end
     if self:IsMe(to) then return nil end
+    local marked = Number(ts, "disenchanterCount")
+    if marked and pastMark then return nil end
 
     local value = Number(ts, "disenchant")
     local reason = value and L.Format("For your disenchanter: mail to %s, about %s", to, Items.FormatMoney(value))
         or L.Format("For your disenchanter: mail to %s", to)
-    return "mail", reason, value, { to = to, forDisenchant = true }
+    return "mail", reason, value, { to = to, forDisenchant = true, count = marked, marked = marked ~= nil }
 end
 
 --------------------------------------------------------------------------------
@@ -2204,6 +2211,16 @@ function Verdicts:Groups()
                 allotted[id] = (allotted[id] or 0) + entry.count
             end
         end
+        -- Crafted gear for the disenchanter: only as many copies as the
+        -- craft queue marked Disenchant.
+        if extra and extra.marked then
+            local id = "m" .. tostring(entry.itemID)
+            if (allotted[id] or 0) >= (extra.count or 0) then
+                verdict, reason, unit, extra = self:Judge(entry, nil, pastKeep, pastWear, true)
+            else
+                allotted[id] = (allotted[id] or 0) + entry.count
+            end
+        end
         slotVerdicts[entry.bag .. ":" .. entry.slot] = { key = entry.key, verdict = verdict }
         judged[entry] = true
         local group = byVerdict[verdict]
@@ -2214,6 +2231,9 @@ function Verdicts:Groups()
         -- (2026-12-14).
         if verdict == "mail" and extra and type(extra.to) == "string" then
             key = key .. "|to|" .. extra.to
+            -- Marked crafts for an alt who also wants one to wear: each
+            -- row has a number of its own.
+            if extra.marked then key = key .. "|marked" end
         end
         local row = rowsByKey[key]
         if not row then
