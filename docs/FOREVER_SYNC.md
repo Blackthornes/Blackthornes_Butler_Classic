@@ -3,7 +3,7 @@
 Where this Classic Era copy stands against Forever Butler
 (`Blackthornes/Blackthornes_Butler`). Forever is only ever read from here.
 
-Last Forever commit copied over: `28e42ba` (Forever main, 2026-12-25).
+Last Forever commit copied over: `8636f22` (Forever main, 2027-01-02; only the ideas below).
 The first copy was made from `3cd8d77` (Forever main, the merge of
 its PR #183, 2026-10-23). This copy was made from it with its history on
 2026-10-24.
@@ -246,3 +246,12 @@ brings Forever commits over updates the line above to the newest one it took.
   (Restock, not here yet), `62b66ad` (Forever only), `a0efb59`, `1827833`
   and `97c5bbc` (Settings and bank windows Era doesn't have), `c1865ec`
   (built on a panel Era doesn't have) and `8cfa04e` (notes only).
+- The 2027-01-02 idea check (2027-01-02): `3f6598f` and `382ff14` (crafts
+  marked Disenchant go to the disenchanter, only as many as were marked),
+  `83f231f` and `e09ee31` (the keep line says whether Butler keeps the copy
+  in that bag slot; list keeps are counted; Keep For Now cases left out,
+  Era has none), `a452e39` and `b2d9803` (Butler's tooltip line in teal,
+  ported into `VerdictTip:AddLine`, since Forever's sits in BlockLines),
+  `0e62034` (the craft tool test, with the Always bank list keeping what
+  the craft queue needs; its commonDrops case left out) and the secure
+  button placement check from `059c765`.
