@@ -661,7 +661,7 @@ function STEPS.lists(self, c)
             return "keep", L.Format("Your %s list keeps %d here", rule.name, held), nil, true
         end
         return "mail", L.Format("On your %s list, keeping %d", rule.name, held), unit, unit ~= nil,
-            { to = mailTo, count = spare }
+            { to = mailTo, count = spare, keepsRest = true }
     end
     if shown and shown > 0 then
         return "mail", L.Format("On your %s list, keeping %d", rule.name, shown), unit, unit ~= nil,
@@ -1042,7 +1042,7 @@ local copyPlaces, copyPlacesVersion
 local function SetCopyPlaces(itemID)
     local Bags = ns.Bags
     if not Bags then return {} end
-    if Bags.stale or Bags.scanning or copyPlacesVersion ~= Bags.version or not copyPlaces then
+    if not Bags:IsRead() or copyPlacesVersion ~= Bags.version or not copyPlaces then
         copyPlaces = {}
         for _, bag in ipairs(Bags.BagIDs()) do
             local slots = tonumber((ns.Items.Call({ "C_Container.GetContainerNumSlots", "GetContainerNumSlots" }, bag))) or 0
@@ -1056,7 +1056,7 @@ local function SetCopyPlaces(itemID)
                 end
             end
         end
-        copyPlacesVersion = (not Bags.stale and not Bags.scanning) and Bags.version or nil
+        copyPlacesVersion = Bags:IsRead() and Bags.version or nil
     end
     return copyPlaces[itemID] or {}
 end
@@ -1167,6 +1167,7 @@ end
 function Verdicts:ForAltCraft(entry)
     local share = self:AltCraftShare(entry)
     if not share then return nil end
+    share.keepsRest = true
     return "mail", L.Format("Mail %d to %s for their crafts, keep the rest", share.count, share.to), share
 end
 
@@ -1269,7 +1270,7 @@ function Verdicts:KeptAltCraft(said, entry)
         local reason = (queued and queued > 0)
             and L.Format("Mail %d to %s for their crafts, keep %d for yours", share, mailTo, queued)
             or L.Format("Mail %d to %s for their crafts", share, mailTo)
-        return "mail", reason, nil, { to = mailTo, count = share }
+        return "mail", reason, nil, { to = mailTo, count = share, keepsRest = (queued and queued > 0) or nil }
     end
 end
 
@@ -1294,7 +1295,7 @@ function Verdicts:KeptQueue(said, entry)
         -- was all kept while an alt's craft waited on it, 2026-10-11).
         if mailTo and count and count > 0 then
             return "mail", L.Format("Mail %d to %s for their crafts, keep %d for yours", count, mailTo, queued),
-                nil, { to = mailTo, count = count }
+                nil, { to = mailTo, count = count, keepsRest = true }
         end
         return "keep", L.Format("Your craft queue needs %d", queued)
     end
@@ -2221,7 +2222,8 @@ function Verdicts:Groups()
                 allotted[id] = (allotted[id] or 0) + entry.count
             end
         end
-        slotVerdicts[entry.bag .. ":" .. entry.slot] = { key = entry.key, verdict = verdict }
+        slotVerdicts[entry.bag .. ":" .. entry.slot] = { key = entry.key, verdict = verdict, reason = reason,
+            keepsRest = type(extra) == "table" and extra.keepsRest or nil }
         judged[entry] = true
         local group = byVerdict[verdict]
         local key = verdict .. "|" .. (entry.bound and "b|" or "") .. tostring(entry.link or entry.itemID)
@@ -2247,6 +2249,7 @@ function Verdicts:Groups()
                 forDisenchant = extra and extra.forDisenchant or nil,
                 bought = extra and extra.bought,
                 craft = extra and extra.craft, wait = extra and extra.wait,
+                keepsRest = extra and extra.keepsRest or nil,
                 name = Items:Name(entry.link, entry.itemID) or L.Format("item %s", tostring(entry.itemID)),
                 count = 0, slots = {},
             }
@@ -2289,6 +2292,13 @@ function Verdicts:Groups()
     return groups
 end
 
+--- What the window shows for a slot, when the last Groups read it as it is.
+function Verdicts:KeptRow(entry)
+    local cache = self.groupCache
+    local known = cache and cache.slots and cache.slots[entry.bag .. ":" .. entry.slot]
+    return known and known.key == entry.key and known or nil
+end
+
 --- The verdict a slot shows in the window: a copy past an alt's upgrade
 --- has its own (Groups). Asked again before a click acts on a slot.
 function Verdicts:VerdictOf(entry)
@@ -2297,6 +2307,36 @@ function Verdicts:VerdictOf(entry)
     local known = cache and cache.slots and cache.slots[entry.bag .. ":" .. entry.slot]
     if known and known.key == entry.key then return known.verdict end
     return (self:Judge(entry))
+end
+
+--- For Tradeskills' Sell Marked and Disenchant Next (read in a pcall): does
+--- Butler keep the copy in this bag slot? True for one under Keep or Bank,
+--- whichever rule put it there, and for what stays when an alt's craft gets
+--- its share. False when it may go. "Vendors won't buy it" is not a wish to
+--- keep it, so that is false. nil when the slot holds something else or
+--- can't be judged. Never raises.
+function Verdicts:KeepsCopy(itemID, bag, slot)
+    local ok, keeps = pcall(function()
+        itemID = tonumber(itemID)
+        if not itemID or not bag or not slot then return nil end
+        ns.Bags:ReadNow()
+        local entry = ns.Bags.ReadSlot(bag, slot)
+        if not entry or entry.itemID ~= itemID then return nil end
+        entry.quest = ns.Bags.ReadQuest(bag, slot, itemID)
+        self:ForgetIfOld()
+        self:Groups()
+        local verdict, reason, _, extra
+        local row = self:KeptRow(entry)
+        if row then
+            verdict, reason, extra = row.verdict, row.reason, row
+        else
+            verdict, reason, _, extra = self:Judge(entry)
+        end
+        if verdict == "keep" then return reason ~= L["Vendors won't buy it"] end
+        return verdict == "bank" or (type(extra) == "table" and extra.keepsRest == true)
+    end)
+    if ok then return keeps end
+    return nil
 end
 
 --- One group by its verdict.
