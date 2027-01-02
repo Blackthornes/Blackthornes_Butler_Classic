@@ -1405,6 +1405,22 @@ end
 --------------------------------------------------------------------------------
 
 local headings = {}
+-- How far in the words on a heading's right end, and the room between them
+-- and a button.
+local HEADING_RIGHT = 6
+local HEADING_BUTTON_GAP = 8
+
+--- Put a button on a heading, left of its worth. Placed against the heading,
+--- a frame, by how wide the worth is: the game raises an error when a secure
+--- button is placed against a label.
+function BagWindow.PlaceOnHeading(button, heading)
+    local label = heading.worthLabel
+    local ok, wide = pcall(label.GetStringWidth, label)
+    if not (ok and type(wide) == "number") then wide = Theme.TextWidth("small", label:GetText() or "") end
+    button:ClearAllPoints()
+    button:SetPoint("RIGHT", heading, "RIGHT", -(HEADING_RIGHT + wide + HEADING_BUTTON_GAP), 0)
+    button:SetFrameLevel(heading:GetFrameLevel() + 2)
+end
 
 -- The bag's name as the game gives it, for a tooltip with no bag item.
 local function BagName(section)
@@ -1454,7 +1470,7 @@ local function Heading(index)
     count:SetPoint("LEFT", name, "RIGHT", 6, 0)
     heading.countLabel = count
     local worth = Theme.CreateLabel(heading, "small", "text", "RIGHT")
-    worth:SetPoint("RIGHT", -6, 0)
+    worth:SetPoint("RIGHT", -HEADING_RIGHT, 0)
     heading.worthLabel = worth
     headings[index] = heading
     return heading
@@ -1559,9 +1575,7 @@ function BagWindow:PlaceDisenchant(heading)
     button = button or Disenchanting:BagButton(self.content)
     if button:GetParent() ~= self.content then button:SetParent(self.content) end
     button.tooltipText = Disenchanting:NextLine()
-    button:ClearAllPoints()
-    button:SetPoint("RIGHT", heading.worthLabel, "LEFT", -8, 0)
-    button:SetFrameLevel(heading:GetFrameLevel() + 2)
+    BagWindow.PlaceOnHeading(button, heading)
     button:Show()
 end
 
@@ -1633,9 +1647,7 @@ function BagWindow:DrawBags(width, search)
                 or (section.verdict == "bank" and errands and errands.bankOpen and "bank") or nil
             if kind then
                 local button = self:HeadingButton(kind)
-                button:ClearAllPoints()
-                button:SetPoint("RIGHT", heading.worthLabel, "LEFT", -8, 0)
-                button:SetFrameLevel(heading:GetFrameLevel() + 2)
+                BagWindow.PlaceOnHeading(button, heading)
                 button:Show()
             end
             if todo and section.verdict == "disenchant" and #section.places > 0 then

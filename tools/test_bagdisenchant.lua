@@ -95,8 +95,14 @@ suite.check("inside the bag window", button and button:GetParent() == BagWindow.
 local point = button and button._point or {}
 local heading = BagWindow.disenchantHeading
 suite.check("on the Disenchant heading", heading and heading.section.verdict == "disenchant")
-suite.check("left of its price", point[1] == "RIGHT" and heading and point[2] == heading.worthLabel
-    and point[3] == "LEFT" and point[4] == -8, tostring(point[1]) .. " " .. tostring(point[3]))
+-- Placed against the heading, a frame, left of the price by its width: the
+-- game refuses a secure button placed against a label.
+local function LeftOfPrice(to, on)
+    local at = to._point or {}
+    return at[1] == "RIGHT" and at[2] == on and at[3] == "RIGHT"
+        and at[4] == -(6 + on.worthLabel:GetStringWidth() + 8), tostring(at[4])
+end
+suite.check("left of its price", heading and LeftOfPrice(button, heading))
 suite.check("over the heading", heading and button:GetFrameLevel() == heading:GetFrameLevel() + 2)
 suite.check("wide enough for its word", button and button:GetWidth() >= ns.Theme.TextWidth("small", "Disenchant") + 24)
 
