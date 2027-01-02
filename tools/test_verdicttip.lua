@@ -101,6 +101,21 @@ box:Pick(box:GetValue() + 1)
 box:Pick(box:GetValue() + 1)
 suite.check("Always turns it on", ns.db.verdictTip == true and #Hover(GameTooltip, 701, button) == 1)
 
+-- Butler's line and its worth are teal (from Forever a452e39, b2d9803).
+local seen = {}
+local oldDouble = GameTooltip.AddDoubleLine
+GameTooltip.AddDoubleLine = function(self, left, right, r, g, b, r2, g2, b2)
+    seen = { right = right, r = r, g = g, b = b, r2 = r2, g2 = g2, b2 = b2 }
+    return oldDouble(self, left, right)
+end
+ns.Verdicts:Changed(true)
+Hover(GameTooltip, 701, button)
+GameTooltip.AddDoubleLine = oldDouble
+local tr, tg, tb = ns.Theme.Unpack("advice")
+suite.check("the Butler line is teal, left and right",
+    seen.r == tr and seen.g == tg and seen.b == tb and seen.r2 == tr and seen.b2 == tb)
+suite.check("and its money has no white of its own", seen.right and not seen.right:find("|cffffffff", 1, true))
+
 suite.check("the probe says how it is hooked", VerdictTip:ProbeText():find("post call", 1, true) ~= nil)
 
 suite.done()

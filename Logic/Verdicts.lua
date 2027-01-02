@@ -587,6 +587,14 @@ end
 
 function STEPS.bankList(self, c)
     if Choice(c) ~= "bank" then return nil end
+    -- This character's own queued crafts come first, as on the Always mail
+    -- list. The bank takes whole stacks, so the item stays while the queue
+    -- needs any (from Forever 0e62034; Take From Bank and Move to Bank
+    -- offered the same items).
+    local queued = Sisters.Number(Sisters:Ask("ts", c.entry), "need")
+    if queued and queued > 0 then
+        return "keep", L.Format("On your Always bank list, but your craft queue needs %d", queued), nil, true
+    end
     return "bank", L["On your Always bank list"], Unit(c), true
 end
 
