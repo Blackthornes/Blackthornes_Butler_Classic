@@ -44,6 +44,7 @@ Theme.colors = {
     good      = { 0.310, 0.820, 0.545 },   -- #4FD18B, an upgrade
     warn      = { 0.910, 0.757, 0.353 },
     rare      = { 0.722, 0.808, 0.957 },   -- a rare beast, the silver of the game's rare dragon
+    advice    = { 0.361, 0.882, 0.902 },   -- #5CE1E6, Butler's line on item tooltips
     loss      = { 0.898, 0.376, 0.310 },   -- #E5604F, a downgrade, or a close button under the mouse
 
     text      = { 0.902, 0.910, 0.925 },   -- #E6E8EC

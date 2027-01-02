@@ -254,7 +254,13 @@ suite.check("Open at a mailbox off: it stays shut", not UI:IsShown())
 env.Fire("MAIL_CLOSED")
 ns.db.openAtMailbox = true
 
--- The bank. Copper Ore goes on the Always bank list.
+-- The bank. Copper Ore goes on the Always bank list. Nothing queued wants
+-- it here; test_crafttool.lua checks the queue's need.
+local queueAdvise = _G.BlackthornesTS.Butler.Advise
+_G.BlackthornesTS.Butler.Advise = function(self, id)
+    if id == 404 then return { mailTo = "Bob", mailCount = 6 } end
+    return queueAdvise(self, id)
+end
 ns.Verdicts:SetChoice(404, "bank")
 ns.Bags:Changed()
 env.Fire("BANKFRAME_OPENED")
@@ -281,6 +287,7 @@ UI.takeButton:GetScript("OnClick")(UI.takeButton)
 suite.check("takes the smallest stacks that cover the need", table.concat(used, ",") == "-1:2,-1:3",
     table.concat(used, ","))
 suite.check("and leaves the big one", fake.bags[-1][1] ~= nil and fake.bags[-1][1].count == 20)
+_G.BlackthornesTS.Butler.Advise = queueAdvise
 
 -- Keep on This Character never holds the bank back from this character's
 -- own crafts (the owner, 2026-11-29): it only stops an item leaving. The

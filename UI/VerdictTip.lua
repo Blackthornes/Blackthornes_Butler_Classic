@@ -230,10 +230,13 @@ function VerdictTip:AddLine(tooltip, data)
             held = true
             return
         end
-        local r, g, b = 1, 0.82, 0
-        if ns.Theme and ns.Theme.Unpack then r, g, b = ns.Theme.Unpack("accent") end
+        -- Butler's line and its worth in teal, so it stands out (from Forever
+        -- a452e39 and b2d9803); the reason under it stays grey.
+        local r, g, b = 0.361, 0.882, 0.902
+        if ns.Theme and ns.Theme.Unpack then r, g, b = ns.Theme.Unpack("advice") end
         if right then
-            tooltip:AddDoubleLine(left, right, r, g, b, 1, 1, 1)
+            right = right:gsub("|cffffffff(.-)|r", "%1")
+            tooltip:AddDoubleLine(left, right, r, g, b, r, g, b)
         else
             tooltip:AddLine(left, r, g, b)
         end
